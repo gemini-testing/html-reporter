@@ -20,18 +20,19 @@ import {usePage} from '@/static/new-ui/hooks/usePage';
 import {Icon} from '@gravity-ui/uikit';
 import {Camera, CircleXmark, CircleCheck} from '@gravity-ui/icons';
 import {AssertViewResult} from '@/static/new-ui/components/AssertViewResult';
-import {AcceptButton} from '@/static/new-ui/components/AcceptButton';
+import type {AcceptButton} from '@/static/new-ui/components/AcceptButton';
 import {ImageEntity} from '@/static/new-ui/types/store';
 
 interface TreeViewItemSubtitleProps {
     item: TreeViewItemData;
+    acceptButton: typeof AcceptButton;
     className?: string;
     // Passed to image with magnifier to detect parent container scrolling and update magnifier position
     scrollContainerRef: React.RefObject<HTMLElement>;
     isSelected: boolean;
 }
 
-interface ImageEntityComponentProps {
+interface ImageEntityComponentProps extends Pick<TreeViewItemSubtitleProps, 'acceptButton'> {
     imageEntity: ImageEntity;
     scrollContainerRef: React.RefObject<HTMLElement>;
     isVisualChecksPage: boolean;
@@ -52,16 +53,12 @@ const getMaxWidth = (imageEntity: ImageEntity, diffMode: DiffModeId): string | n
         if (imageEntity.status === TestStatus.ERROR) {
             return imageEntity?.actualImg?.size?.width;
         }
-
-        if (imageEntity.status === TestStatus.SUCCESS) {
-            return imageEntity?.expectedImg?.size?.width;
-        }
     }
 
     return 'unset';
 };
 
-const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerRef, diffMode, initialHeight, onInitialHeightCapture}: ImageEntityComponentProps): ReactNode => {
+const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerRef, diffMode, initialHeight, onInitialHeightCapture, acceptButton: AcceptButton}: ImageEntityComponentProps): ReactNode => {
     const [isHideScreenshots] = useLocalStorage(HIDE_TREE_VIEW_SCREENSHOTS, false);
     const [isTreeMagnifierDisabled] = useLocalStorage(DISABLE_TREE_SCREENSHOTS_MAGNIFIER, false);
     const [isFocused, setFocused] = useState(false);
@@ -75,9 +72,9 @@ const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerR
         }
     }, [imageEntity.status]);
 
-    const retainedHeightStyle = initialHeight
+    const imageDiffStyle = initialHeight && imageEntity.status !== TestStatus.FAIL
         ? {'--img-max-height': `${initialHeight}px`} as React.CSSProperties
-        : undefined;
+        : {maxWidth: imageEntity.status === TestStatus.FAIL ? maxWidth : undefined};
 
     return (
         <div
@@ -90,7 +87,7 @@ const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerR
                 {!isVisualChecksPage && <Icon data={Camera} width={16} height={16}/>} {imageEntity.stateName} ⋅ {getAssertViewStatusMessage(imageEntity)}
             </span>
             {(!isHideScreenshots || isVisualChecksPage) && (
-                <div className={styles.imageDiff} ref={imageDiffRef} style={imageEntity.status === TestStatus.FAIL ? {maxWidth} : retainedHeightStyle}>
+                <div className={styles.imageDiff} ref={imageDiffRef} style={imageDiffStyle}>
                     <AssertViewResult
                         labelClassName={styles.imageLabel}
                         result={imageEntity}
@@ -159,6 +156,7 @@ export function TreeViewItemSubtitle(props: TreeViewItemSubtitleProps): ReactNod
             <div className={classNames(styles.imagesContainer, props.isSelected && styles.selected)}>
                 {imageList.map((imageEntity) => (
                     <ImageEntityComponent
+                        acceptButton={props.acceptButton}
                         diffMode={diffMode}
                         key={imageEntity.stateName}
                         imageEntity={imageEntity}

@@ -13,6 +13,7 @@ import {useDispatch, useSelector} from 'react-redux';
 import {EntityType, TreeNode, TreeViewItemData} from '@/static/new-ui/features/suites/components/SuitesPage/types';
 import {TreeViewItemTitle} from '@/static/new-ui/components/TreeViewItemTitle';
 import {TreeViewItemSubtitle} from '@/static/new-ui/components/TreeViewItemSubtitle';
+import {AcceptButton} from '@/static/new-ui/components/AcceptButton';
 import {TestStatus} from '@/constants';
 import {TreeViewItemIcon} from '@/static/new-ui/components/TreeViewItemIcon';
 import {getIconByStatus} from '@/static/new-ui/utils';
@@ -227,7 +228,7 @@ export const TreeView = forwardRef<TreeViewHandle, TreeViewProps>(function TreeV
                                             return {
                                                 startSlot: <TreeViewItemIcon>{x.status ? getIconByStatus(x.status) : <Cubes3Overlap/>}</TreeViewItemIcon>,
                                                 title: <TreeViewItemTitle item={x} className={isSelected ? styles['tree-view__item__title--current'] : ''} />,
-                                                subtitle: <TreeViewItemSubtitle item={x} isSelected={isSelected} className={isSelected ? styles['tree-view__item__error--current'] : ''} scrollContainerRef={parentRef}/>
+                                                subtitle: <TreeViewItemSubtitle item={x} acceptButton={AcceptButton} isSelected={isSelected} className={isSelected ? styles['tree-view__item__error--current'] : ''} scrollContainerRef={parentRef}/>
                                             };
                                         }
                                     }).props}/>

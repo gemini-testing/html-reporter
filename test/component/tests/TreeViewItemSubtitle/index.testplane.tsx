@@ -1,12 +1,11 @@
 import {ThemeProvider} from '@gravity-ui/uikit';
-import {render, type RenderResult} from '@testing-library/react';
+import {render, waitFor, type RenderResult} from '@testing-library/react';
 import React, {createRef} from 'react';
 import {Provider} from 'react-redux';
 import {MemoryRouter} from 'react-router-dom';
 import {createStore} from 'redux';
 
 import {DiffModes, TestStatus, type DiffModeId} from '@/constants';
-import defaultState from '@/static/modules/default-state';
 import {TreeViewItemSubtitle} from '@/static/new-ui/components/TreeViewItemSubtitle';
 import {EntityType} from '@/static/new-ui/features/suites/components/SuitesPage/types';
 import type {ImageEntity} from '@/static/new-ui/types/store';
@@ -16,7 +15,10 @@ import diffSmall from './images/diff.png';
 import expectedLarge from '../TwoUpInteractiveMode/images/landscape/expected-landscape.png';
 import actualLarge from '../TwoUpInteractiveMode/images/landscape/actual-landscape.png';
 import diffLarge from '../TwoUpInteractiveMode/images/landscape/diff-landscape.png';
-import '../../setup';
+import '../../styles.css';
+
+declare const describe: import('testplane').SuiteDefinition;
+declare const it: import('testplane').TestDefinition;
 
 const fixtures = {
     small: {
@@ -29,16 +31,9 @@ const fixtures = {
     }
 };
 
-// The expanded tree has room for all three SbS columns.
-const treePaneStyle = {width: 760, containerType: 'inline-size'} as const;
-
 function renderTreeRow(image: ImageEntity, diffMode: DiffModeId): RenderResult {
-    const store = createStore(() => ({
-        ...defaultState,
-        gui: false,
-        view: {...defaultState.view, diffMode},
-        tree: {...defaultState.tree, images: {...defaultState.tree.images, byId: {[image.id]: image}}}
-    }));
+    const store = createStore(() => ({view: {diffMode}}));
+    const treePaneStyle = {width: 760, containerType: 'inline-size'};
     const item = {
         id: 'chrome', entityId: 'chrome', entityType: EntityType.Browser, title: ['chrome'],
         tags: [], status: image.status, images: [image]
@@ -50,7 +45,7 @@ function renderTreeRow(image: ImageEntity, diffMode: DiffModeId): RenderResult {
             <MemoryRouter>
                 <ThemeProvider theme="light">
                     <div ref={scrollRef} data-testid="tree-row" style={treePaneStyle}>
-                        <TreeViewItemSubtitle item={item} scrollContainerRef={scrollRef} isSelected={false}/>
+                        <TreeViewItemSubtitle item={item} acceptButton={(): null => null} scrollContainerRef={scrollRef} isSelected={false}/>
                     </div>
                 </ThemeProvider>
             </MemoryRouter>
@@ -75,7 +70,9 @@ describe('TreeViewItemSubtitle', () => {
                 it(`renders a ${name} screenshot in ${mode.title} mode when images ${outcome}`, async ({browser}) => {
                     const {container} = renderTreeRow(image, mode.id);
                     await Promise.all(Array.from(container.querySelectorAll('img'), img => img.decode()));
-                    await document.fonts.ready;
+                    await waitFor(async () => {
+                        expect(await document.fonts.load('1em Jost')).not.toHaveLength(0);
+                    }, {timeout: 5000});
                     const row = await browser.findByTestId('tree-row');
                     await row.assertView('screenshot');
                 });
