@@ -29,6 +29,9 @@ const config = _.merge(commonConfig, {
     timeTravel: 'on',
 
     sets: {
+        'screenshots-tree': {
+            files: 'screenshots-tree/**/*.testplane.js'
+        },
         common: {
             files: 'common/**/*.testplane.js'
         },

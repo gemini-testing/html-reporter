@@ -1,0 +1,8 @@
+{
+  "name": "screenshot-sizes-fixture-report",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "generate": "npx testplane"
+  }
+}
