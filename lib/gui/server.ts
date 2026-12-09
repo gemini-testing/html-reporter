@@ -137,7 +137,11 @@ export const start = async (args: ServerArgs): Promise<ServerReadyData> => {
                         });
                     }
 
-                    browserConfig.timeTravel = {...browserConfig.timeTravel, mode: TimeTravelMode.On};
+                    const timeTravel = {...browserConfig.timeTravel, mode: TimeTravelMode.On};
+                    if (timeTravel.network) {
+                        timeTravel.network = {...timeTravel.network, enabled: true};
+                    }
+                    browserConfig.timeTravel = timeTravel;
                     browserConfig.saveHistoryMode = 'all';
                 }
             } else {
