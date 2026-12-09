@@ -1,4 +1,4 @@
-import {Gear, PauseFill, PlayFill} from '@gravity-ui/icons';
+import {Gear, Link, PauseFill, PlayFill} from '@gravity-ui/icons';
 import {Button, HelpMark, Hotkey, Icon, Select, SelectRenderControlProps, SelectOptions, Tooltip} from '@gravity-ui/uikit';
 import {Replayer} from '@rrweb/replay';
 import type {customEvent, eventWithTime as RrwebEvent} from '@rrweb/types';
@@ -10,6 +10,8 @@ import {TestStatus} from '@/constants';
 import {AttachmentType, ImageSize, SnapshotAttachment} from '@/types';
 import {getCurrentResult} from '@/static/new-ui/features/suites/selectors';
 import {Timeline} from './Timeline';
+import {snapshotShareUrl} from './share-url';
+import {ClipboardButton} from '@/static/new-ui/components/ClipboardButton';
 import {NumberedSnapshot} from './types';
 import {loadSnapshotsFromZip, useLiveSnapshotsStream, useScaleToFit} from './utils';
 import {getTestSteps} from '@/static/new-ui/features/suites/components/TestSteps/selectors';
@@ -88,6 +90,8 @@ const SnapshotsPlayerError = ({text}: {text: string}): ReactNode => (
 
 export function SnapshotsPlayer({isSnapshotBroken = false}: {isSnapshotBroken?: boolean}): ReactNode {
     const currentResult = useSelector(getCurrentResult);
+    const snapshot = currentResult?.attachments?.find((item): item is SnapshotAttachment => item.type === AttachmentType.Snapshot);
+    const [availableSnapshot, setAvailableSnapshot] = useState<SnapshotAttachment | null>(null);
 
     const [playerElement, setPlayerElement] = useState<HTMLDivElement | null>(null);
     const playerRef = useRef<Replayer | null>(null);
@@ -334,8 +338,6 @@ export function SnapshotsPlayer({isSnapshotBroken = false}: {isSnapshotBroken?: 
 
             playerRef.current.on('custom-event', handleCustomEvent);
         } else {
-            const snapshot = currentResult?.attachments?.find(attachment => attachment.type === AttachmentType.Snapshot) as SnapshotAttachment;
-
             if (!snapshot) {
                 return;
             }
@@ -343,7 +345,9 @@ export function SnapshotsPlayer({isSnapshotBroken = false}: {isSnapshotBroken?: 
             if (!isLiveMaxSizeInitialized.current) {
                 setMaxPlayerSize({width: snapshot.maxWidth, height: snapshot.maxHeight});
             }
-            abortControllerRef.current = new AbortController();
+            const controller = new AbortController();
+            abortControllerRef.current = controller;
+            setAvailableSnapshot(null);
             setIsSnapshotZipLoading(true);
             setSnapshotZipDownloadProgress(0);
             const downloadStartTime = new Date();
@@ -353,8 +357,12 @@ export function SnapshotsPlayer({isSnapshotBroken = false}: {isSnapshotBroken?: 
                     updateLoadingVisibleTime();
                 }
             };
-            loadSnapshotsFromZip(snapshot.path, {abortSignal: abortControllerRef.current.signal, onDownloadProgress})
+            loadSnapshotsFromZip(snapshot.path, {abortSignal: controller.signal, onDownloadProgress})
                 .then(events => {
+                    if (controller.signal.aborted) {
+                        return;
+                    }
+                    setAvailableSnapshot(snapshot);
                     customEventsRef.current = events.filter(isColorSchemeEvent);
 
                     playerRef.current = new Replayer(events, {
@@ -369,6 +377,9 @@ export function SnapshotsPlayer({isSnapshotBroken = false}: {isSnapshotBroken?: 
                     finalizeLoading();
                 })
                 .catch(e => {
+                    if (controller.signal.aborted) {
+                        return;
+                    }
                     setIsSnapshotZipLoading(false);
                     loadingVisibleTimeRef.current = null;
                     setIsSnapshotMissing(true);
@@ -381,7 +392,7 @@ export function SnapshotsPlayer({isSnapshotBroken = false}: {isSnapshotBroken?: 
             abortControllerRef.current = null;
             destroyPlayer();
         };
-    }, [currentResult, playerElement, startStreaming, initializePlayer, destroyPlayer, handleCustomEvent, isSnapshotBroken]);
+    }, [currentResult, snapshot, playerElement, startStreaming, initializePlayer, destroyPlayer, handleCustomEvent, isSnapshotBroken]);
     const playerElementRef = useCallback((node: HTMLDivElement | null) => {
         if (node !== null) {
             setPlayerElement(node);
@@ -631,6 +642,15 @@ export function SnapshotsPlayer({isSnapshotBroken = false}: {isSnapshotBroken?: 
                     playerStartTimestamp={playerStartTimestamp}
                     highlightState={currentPlayerHighlightState}
                     isSnapshotMissing={isSnapshotMissing}
+                />
+                <ClipboardButton
+                    text={snapshot ? (): string => snapshotShareUrl(snapshot.path, currentResult?.history) : ''}
+                    title="Copy snapshot ZIP link"
+                    aria-label="Copy snapshot ZIP link"
+                    size="m"
+                    className={classNames(styles.controlButton, styles.settingsButton)}
+                    icon={<Icon data={Link} size={16} />}
+                    disabled={isLive || isSnapshotMissing || !snapshot || availableSnapshot !== snapshot}
                 />
                 <Select
                     value={[playbackSpeed.toString()]}
