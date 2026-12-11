@@ -20,18 +20,19 @@ import {usePage} from '@/static/new-ui/hooks/usePage';
 import {Icon} from '@gravity-ui/uikit';
 import {Camera, CircleXmark, CircleCheck} from '@gravity-ui/icons';
 import {AssertViewResult} from '@/static/new-ui/components/AssertViewResult';
-import {AcceptButton} from '@/static/new-ui/components/AcceptButton';
+import type {AcceptButton} from '@/static/new-ui/components/AcceptButton';
 import {ImageEntity} from '@/static/new-ui/types/store';
 
 interface TreeViewItemSubtitleProps {
     item: TreeViewItemData;
+    acceptButton: typeof AcceptButton;
     className?: string;
     // Passed to image with magnifier to detect parent container scrolling and update magnifier position
     scrollContainerRef: React.RefObject<HTMLElement>;
     isSelected: boolean;
 }
 
-interface ImageEntityComponentProps {
+interface ImageEntityComponentProps extends Pick<TreeViewItemSubtitleProps, 'acceptButton'> {
     imageEntity: ImageEntity;
     scrollContainerRef: React.RefObject<HTMLElement>;
     isVisualChecksPage: boolean;
@@ -41,29 +42,23 @@ interface ImageEntityComponentProps {
 }
 
 const getMaxWidth = (imageEntity: ImageEntity, diffMode: DiffModeId): string | number => {
-    const padding = 28;
-
     if (
         diffMode !== DiffModes.THREE_UP_SCALED.id &&
         diffMode !== DiffModes.THREE_UP_SCALED_TO_FIT.id
     ) {
         if (imageEntity.status === TestStatus.FAIL) {
-            return imageEntity?.diffImg?.size?.width + padding;
+            return imageEntity?.diffImg?.size?.width;
         }
 
         if (imageEntity.status === TestStatus.ERROR) {
-            return imageEntity?.actualImg?.size?.width + padding;
-        }
-
-        if (imageEntity.status === TestStatus.SUCCESS) {
-            return imageEntity?.expectedImg?.size?.width + padding;
+            return imageEntity?.actualImg?.size?.width;
         }
     }
 
     return 'unset';
 };
 
-const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerRef, diffMode, initialHeight, onInitialHeightCapture}: ImageEntityComponentProps): ReactNode => {
+const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerRef, diffMode, initialHeight, onInitialHeightCapture, acceptButton: AcceptButton}: ImageEntityComponentProps): ReactNode => {
     const [isHideScreenshots] = useLocalStorage(HIDE_TREE_VIEW_SCREENSHOTS, false);
     const [isTreeMagnifierDisabled] = useLocalStorage(DISABLE_TREE_SCREENSHOTS_MAGNIFIER, false);
     const [isFocused, setFocused] = useState(false);
@@ -79,7 +74,7 @@ const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerR
 
     const imageDiffStyle = initialHeight && imageEntity.status !== TestStatus.FAIL
         ? {'--img-max-height': `${initialHeight}px`} as React.CSSProperties
-        : undefined;
+        : {maxWidth: imageEntity.status === TestStatus.FAIL ? maxWidth : undefined};
 
     return (
         <div
@@ -87,7 +82,6 @@ const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerR
             className={classNames(styles.imageContainer, !isVisualChecksPage ? styles.suites : null)}
             onMouseEnter={(): void => setFocused(true)}
             onMouseLeave={(): void => setFocused(false)}
-            style={{maxWidth}}
         >
             <span className={styles.imageStatus}>
                 {!isVisualChecksPage && <Icon data={Camera} width={16} height={16}/>} {imageEntity.stateName} ⋅ {getAssertViewStatusMessage(imageEntity)}
@@ -102,7 +96,7 @@ const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerR
                     />
                 </div>
             )}
-            <div className={styles.acceptButtonContainer}>
+            <div className={styles.acceptButtonContainer} style={{maxWidth}}>
                 <AcceptButton
                     isFocused={isFocused}
                     className={styles.acceptButton}
@@ -162,6 +156,7 @@ export function TreeViewItemSubtitle(props: TreeViewItemSubtitleProps): ReactNod
             <div className={classNames(styles.imagesContainer, props.isSelected && styles.selected)}>
                 {imageList.map((imageEntity) => (
                     <ImageEntityComponent
+                        acceptButton={props.acceptButton}
                         diffMode={diffMode}
                         key={imageEntity.stateName}
                         imageEntity={imageEntity}
