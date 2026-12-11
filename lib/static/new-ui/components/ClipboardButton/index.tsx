@@ -3,7 +3,7 @@ import {Button, ClipboardIcon} from '@gravity-ui/uikit';
 import type {ButtonButtonProps} from '@gravity-ui/uikit';
 
 export interface ClipboardButtonProps extends Omit<ButtonButtonProps, 'children'> {
-    text: string;
+    text: string | (() => string);
     icon?: React.ReactNode;
 }
 
@@ -22,16 +22,16 @@ export const ClipboardButton: React.FC<ClipboardButtonProps> = ({
     const [status, setStatus] = useState<CopyStatus>('pending');
     const timeoutRef = useRef<NodeJS.Timeout>();
 
-    const copyToClipboard = useCallback((textToCopy: string): boolean => {
+    const copyToClipboard = useCallback((source: ClipboardButtonProps['text']): boolean => {
         try {
             const input = document.createElement('input');
             input.style.position = 'fixed';
             input.style.left = '-9999px';
-            input.value = textToCopy;
+            input.value = typeof source === 'function' ? source() : source;
 
             document.body.appendChild(input);
             input.select();
-            input.setSelectionRange(0, 99999);
+            input.setSelectionRange(0, input.value.length);
 
             const success = document.execCommand('copy');
             document.body.removeChild(input);
@@ -83,7 +83,7 @@ export const ClipboardButton: React.FC<ClipboardButtonProps> = ({
         {...buttonProps}
     >
         <Button.Icon>
-            {icon || <ClipboardIcon status={status} />}
+            {status === 'pending' && icon ? icon : <ClipboardIcon status={status} />}
         </Button.Icon>
     </Button>;
 };
