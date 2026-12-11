@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 12.1.0 (2026-12-11)
+
+
+### Features
+
+* add copy time travel zip link button and enable network recording in GUI ([#830](https://github.com/gemini-testing/html-reporter/issues/830)) ([591b3e8](https://github.com/gemini-testing/html-reporter/commit/591b3e87cdbeda53da0f7f19b47b5ed6daf5ae2e))
+
 ### 12.0.1 (2026-11-26)
 
 
