@@ -1,4 +1,4 @@
-import type {SecretConfigFilter} from './types';
+import {SecretConfigFilter, TestStepCompressed, TestStepKey} from './types';
 
 const NETWORK_HEADER_PREFIX = 'network-request.header.';
 const SENSITIVE_FIELDS = /token|secret|password|passwd|apikey|accesskey|privatekey/;
@@ -36,4 +36,31 @@ export const maskSecret = (value: string, path: string, filter: SecretConfigFilt
     }
 
     return path.startsWith(NETWORK_HEADER_PREFIX) ? `${value.slice(0, 5)}...` : 'XXXX';
+};
+
+export const maskHistory = (history: TestStepCompressed[], filter: SecretConfigFilter | null): TestStepCompressed[] => {
+    const maskInput = (value: string, selector?: string): string =>
+        maskSecret(value, selector ? `/history/args/${selector}` : '/history/args', filter);
+    let lastSelector: string | undefined;
+
+    return history.map(({selector, ...step}) => {
+        const {[TestStepKey.Name]: name, [TestStepKey.Args]: args, [TestStepKey.Children]: children} = step;
+
+        // Testplane records the element lookup separately from the input command.
+        if (name === '$' || name === '$$') {
+            lastSelector = args[0];
+        }
+
+        const target = selector ?? (name === 'setValue' || name === 'addValue' ? lastSelector : undefined);
+        const title = name.replace(/^Fill "(.*)"( \w+\(.*\))?$/s, (_, value, locator = '') =>
+            `Fill "${maskInput(value, selector ?? locator)}"${locator}`
+        );
+
+        return {
+            ...step,
+            [TestStepKey.Name]: maskSecret(title, '/history/name', filter),
+            [TestStepKey.Args]: args.map((arg, index) => maskInput(arg, index === 0 ? target : undefined)),
+            ...(children && {[TestStepKey.Children]: maskHistory(children, filter)})
+        };
+    });
 };

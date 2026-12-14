@@ -13,8 +13,8 @@ import {
 import type {DbTestResult, SqliteClient} from '../sqlite-client';
 import {ReporterTestResult} from '../adapters/test-result';
 import {saveErrorDetails, saveStaticFilesToReportDir, writeDatabaseUrlsFile} from '../server-utils';
-import {AttachmentType, Badge, ReporterConfig, TestStepCompressed, TestStepKey} from '../types';
-import {maskSecret} from '../secret-config-filter';
+import {AttachmentType, Badge, ReporterConfig} from '../types';
+import {maskHistory} from '../secret-config-filter';
 import {HtmlReporter} from '../plugin-api';
 import {getTestFromDb} from '../db-utils/server';
 import {TestAttemptManager} from '../test-attempt-manager';
@@ -23,14 +23,6 @@ import {RegisterWorkers} from '../workers/create-workers';
 import {ImagesInfoSaver} from '../images-info-saver';
 
 const ignoredStatuses = [RUNNING, IDLE];
-
-const maskHistory = (history: TestStepCompressed[], filter: ReporterConfig['secretConfigFilter']): TestStepCompressed[] =>
-    history.map(step => ({
-        ...step,
-        [TestStepKey.Name]: maskSecret(step[TestStepKey.Name], '/history/name', filter),
-        [TestStepKey.Args]: step[TestStepKey.Args].map(arg => maskSecret(arg, '/history/args', filter)),
-        ...(step[TestStepKey.Children] && {[TestStepKey.Children]: maskHistory(step[TestStepKey.Children], filter)})
-    }));
 
 export interface StaticReportBuilderOptions {
     htmlReporter: HtmlReporter,

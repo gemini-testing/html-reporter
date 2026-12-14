@@ -183,23 +183,6 @@ describe('PlaywrightTestResultAdapter', () => {
     });
 
     describe('history', () => {
-        it('should mask credentials in Fill titles with inline or separate locators', () => {
-            const steps = [
-                {title: 'Fill "example" locator(\'input[name="passwd"]\')'},
-                {title: 'Fill "example"', subtitle: 'getByLabel("Password")'},
-                {title: 'Fill "Bearer example"'},
-                {title: 'Fill "query"', subtitle: '#search'}
-            ];
-            const adapter = new PlaywrightTestResultAdapter(mkTestCase(), mkTestResult({steps} as any), UNKNOWN_ATTEMPT);
-
-            assert.deepEqual(adapter.history.map(step => step[TestStepKey.Name]), [
-                'Fill "XXXX" locator(\'input[name="passwd"]\')',
-                'Fill "XXXX"',
-                'Fill "XXXX"',
-                'Fill "query"'
-            ]);
-        });
-
         it('should return an array of formatted step titles and durations', () => {
             const steps = [
                 {title: 'Step1', duration: 100, startTime: new Date(1000)},

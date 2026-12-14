@@ -10,6 +10,7 @@ const {LOCAL_DATABASE_NAME} = require('lib/constants/database');
 const {SqliteClient} = require('lib/sqlite-client');
 const {makeSqlDatabaseFromFile} = require('lib/db-utils/server');
 const {AttachmentType} = require('lib/types');
+const {PlaywrightTestResultAdapter} = require('lib/adapters/test-result/playwright');
 
 const TEST_REPORT_PATH = 'test';
 const TEST_DB_PATH = `${TEST_REPORT_PATH}/${LOCAL_DATABASE_NAME}`;
@@ -87,14 +88,59 @@ describe('StaticReportBuilder', () => {
         const builder = await mkStaticReportBuilder_({
             reporterConfig: {secretConfigFilter: value => value === 'custom' ? 'hidden' : undefined}
         });
-        const history = [{n: 'setup', a: [], c: [{n: 'Bearer example', a: ['plain', 'AQADexample', 'custom']}]}];
+        const history = [{n: 'setup', a: [], c: [
+            {n: 'Bearer example', a: ['plain', 'AQADexample', 'custom']},
+            {n: 'enterText', a: ['example'], selector: '#password'}
+        ]}];
 
         const result = await builder.addTestResult(stubTest_({history}));
 
-        const expected = [{n: 'setup', a: [], c: [{n: 'XXXX', a: ['plain', 'XXXX', 'hidden']}]}];
+        const expected = [{n: 'setup', a: [], c: [
+            {n: 'XXXX', a: ['plain', 'XXXX', 'hidden']},
+            {n: 'enterText', a: ['XXXX']}
+        ]}];
         assert.deepEqual(result.history, expected);
         assert.deepEqual(JSON.parse(dbClient.query({select: 'history'}).history), expected);
         assert.equal(history[0].c[0].n, 'Bearer example');
+    });
+
+    it('should mask Testplane input using the selector from the same group', async () => {
+        const builder = await mkStaticReportBuilder_();
+        const history = [{n: 'setup', a: [], c: [
+            {n: '$', a: ['input[name="passwd"]']},
+            {n: 'getAttribute', a: ['type']},
+            {n: 'setValue', a: ['example']},
+            {n: 'addValue', a: ['more']},
+            {n: '$', a: ['#search']},
+            {n: 'setValue', a: ['query']}
+        ]}];
+
+        await builder.addTestResult(stubTest_({history}));
+
+        const [setup] = JSON.parse(dbClient.query({select: 'history'}).history);
+        assert.deepEqual(setup.c.map(step => step.a[0]), ['input[name="passwd"]', 'type', 'XXXX', 'XXXX', '#search', 'query']);
+    });
+
+    it('should apply the same filter to Playwright input with inline or separate locators', async () => {
+        const builder = await mkStaticReportBuilder_({
+            reporterConfig: {secretConfigFilter: value => value === 'custom' ? 'hidden' : undefined}
+        });
+        const steps = [
+            {title: 'Fill "example" locator(\'input[name="passwd" i]\')'},
+            {title: 'Fill "example"', subtitle: 'getByLabel("Password")'},
+            {title: 'Fill "Bearer example"'},
+            {title: 'Fill "custom"'},
+            {title: 'Fill "query"', subtitle: '#search'}
+        ];
+        const {history} = new PlaywrightTestResultAdapter({}, {steps});
+
+        await builder.addTestResult(stubTest_({history}));
+
+        const saved = JSON.parse(dbClient.query({select: 'history'}).history);
+        assert.deepEqual(saved.map(step => step.n), [
+            'Fill "XXXX" locator(\'input[name="passwd" i]\')', 'Fill "XXXX"', 'Fill "XXXX"', 'Fill "hidden"', 'Fill "query"'
+        ]);
+        assert.notInclude(JSON.stringify(saved), 'getByLabel');
     });
 
     describe('adding test results to database', () => {
