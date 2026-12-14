@@ -83,6 +83,20 @@ describe('StaticReportBuilder', () => {
         sandbox.restore();
     });
 
+    it('should mask nested history in the returned result and database', async () => {
+        const builder = await mkStaticReportBuilder_({
+            reporterConfig: {secretConfigFilter: value => value === 'custom' ? 'hidden' : undefined}
+        });
+        const history = [{n: 'setup', a: [], c: [{n: 'Bearer example', a: ['plain', 'AQADexample', 'custom']}]}];
+
+        const result = await builder.addTestResult(stubTest_({history}));
+
+        const expected = [{n: 'setup', a: [], c: [{n: 'XXXX', a: ['plain', 'XXXX', 'hidden']}]}];
+        assert.deepEqual(result.history, expected);
+        assert.deepEqual(JSON.parse(dbClient.query({select: 'history'}).history), expected);
+        assert.equal(history[0].c[0].n, 'Bearer example');
+    });
+
     describe('adding test results to database', () => {
         let reportBuilder;
 

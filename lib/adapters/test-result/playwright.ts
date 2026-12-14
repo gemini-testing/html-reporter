@@ -5,6 +5,7 @@ import _ from 'lodash';
 import stripAnsi from 'strip-ansi';
 
 import {ReporterTestResult} from './index';
+import {maskSecret} from '../../secret-config-filter';
 import {getError, getShortMD5, isImageDiffError, isNoRefImageError} from '../../common-utils';
 import {ERROR, FAIL, SUCCESS, UPDATED, TestStatus, DEFAULT_TITLE_DELIMITER} from '../../constants';
 import {ErrorName} from '../../errors';
@@ -156,9 +157,15 @@ const getImageData = (attachment: PlaywrightAttachment | undefined): PlaywrightI
     };
 };
 
+// Playwright 1.63 moved the locator out of the title into a separate subtitle.
+const getStepTitle = ({title, subtitle}: {title: string, subtitle?: string}): string =>
+    title.replace(/^Fill "(.*)"( .*)?$/s, (_, value, locator = '') =>
+        `Fill "${maskSecret(value, `/history/${subtitle ?? locator}`)}"${locator}`
+    );
+
 const getHistory = (steps?: PlaywrightTestResult['steps']): TestStepCompressed[] => {
     return steps?.map(step => ({
-        [TestStepKey.Name]: step.title,
+        [TestStepKey.Name]: getStepTitle(step),
         [TestStepKey.Args]: [],
         [TestStepKey.IsFailed]: Boolean(step.error),
         [TestStepKey.TimeStart]: step.startTime instanceof Date ? step.startTime.getTime() : new Date(step.startTime).getTime(),
