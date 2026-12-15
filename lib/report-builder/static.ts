@@ -14,6 +14,7 @@ import type {DbTestResult, SqliteClient} from '../sqlite-client';
 import {ReporterTestResult} from '../adapters/test-result';
 import {saveErrorDetails, saveStaticFilesToReportDir, writeDatabaseUrlsFile} from '../server-utils';
 import {AttachmentType, Badge, ReporterConfig} from '../types';
+import {maskHistory} from '../secret-config-filter';
 import {HtmlReporter} from '../plugin-api';
 import {getTestFromDb} from '../db-utils/server';
 import {TestAttemptManager} from '../test-attempt-manager';
@@ -122,7 +123,11 @@ export class StaticReportBuilder {
     }
 
     async addTestResult(formattedResultOriginal: ReporterTestResult): Promise<ReporterTestResult> {
-        const formattedResult = this.provideAttempt(formattedResultOriginal);
+        const result = this.provideAttempt(formattedResultOriginal);
+        const history = result.history;
+        const formattedResult = history?.length
+            ? copyAndUpdate(result, {history: maskHistory(history, this._reporterConfig.secretConfigFilter)})
+            : result;
 
         // Test result data has to be saved before writing to db, because user may save data to custom location
         const testResultWithImagePaths = await this._saveTestResultData(formattedResult);
