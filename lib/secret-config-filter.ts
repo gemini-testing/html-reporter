@@ -41,25 +41,20 @@ export const maskSecret = (value: string, path: string, filter: SecretConfigFilt
 export const maskHistory = (history: TestStepCompressed[], filter: SecretConfigFilter | null): TestStepCompressed[] => {
     const maskInput = (value: string, selector?: string): string =>
         maskSecret(value, selector ? `/history/args/${selector}` : '/history/args', filter);
-    let lastSelector: string | undefined;
 
-    return history.map(({selector, ...step}) => {
+    return history.map(({argSelectors, nameInput, ...step}) => {
         const {[TestStepKey.Name]: name, [TestStepKey.Args]: args, [TestStepKey.Children]: children} = step;
+        let title = name;
 
-        // Testplane records the element lookup separately from the input command.
-        if (name === '$' || name === '$$') {
-            lastSelector = args[0];
+        if (nameInput) {
+            const {start, end, selector} = nameInput;
+            title = name.slice(0, start) + maskInput(name.slice(start, end), selector) + name.slice(end);
         }
-
-        const target = selector ?? (name === 'setValue' || name === 'addValue' ? lastSelector : undefined);
-        const title = name.replace(/^Fill "(.*)"( \w+\(.*\))?$/s, (_, value, locator = '') =>
-            `Fill "${maskInput(value, selector ?? locator)}"${locator}`
-        );
 
         return {
             ...step,
             [TestStepKey.Name]: maskSecret(title, '/history/name', filter),
-            [TestStepKey.Args]: args.map((arg, index) => maskInput(arg, index === 0 ? target : undefined)),
+            [TestStepKey.Args]: args.map((arg, index) => maskInput(arg, argSelectors?.[index])),
             ...(children && {[TestStepKey.Children]: maskHistory(children, filter)})
         };
     });

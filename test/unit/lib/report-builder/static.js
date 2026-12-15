@@ -11,6 +11,7 @@ const {SqliteClient} = require('lib/sqlite-client');
 const {makeSqlDatabaseFromFile} = require('lib/db-utils/server');
 const {AttachmentType} = require('lib/types');
 const {PlaywrightTestResultAdapter} = require('lib/adapters/test-result/playwright');
+const {TestplaneTestResultAdapter} = require('lib/adapters/test-result/testplane');
 
 const TEST_REPORT_PATH = 'test';
 const TEST_DB_PATH = `${TEST_REPORT_PATH}/${LOCAL_DATABASE_NAME}`;
@@ -90,35 +91,50 @@ describe('StaticReportBuilder', () => {
         });
         const history = [{n: 'setup', a: [], c: [
             {n: 'Bearer example', a: ['plain', 'AQADexample', 'custom']},
-            {n: 'enterText', a: ['example'], selector: '#password'}
+            {n: 'enterText', a: ['query', 'example'], argSelectors: ['#search', '#password']}
         ]}];
 
         const result = await builder.addTestResult(stubTest_({history}));
 
         const expected = [{n: 'setup', a: [], c: [
             {n: 'XXXX', a: ['plain', 'XXXX', 'hidden']},
-            {n: 'enterText', a: ['XXXX']}
+            {n: 'enterText', a: ['query', 'XXXX']}
         ]}];
         assert.deepEqual(result.history, expected);
         assert.deepEqual(JSON.parse(dbClient.query({select: 'history'}).history), expected);
         assert.equal(history[0].c[0].n, 'Bearer example');
     });
 
+    it('should not infer inputs from another tool\'s command names', async () => {
+        const builder = await mkStaticReportBuilder_();
+        const history = [
+            {n: '$', a: ['#password']},
+            {n: 'setValue', a: ['query']},
+            {n: 'Fill "label" locator(\'#password\')', a: []}
+        ];
+
+        const result = await builder.addTestResult(stubTest_({history}));
+
+        assert.deepEqual(result.history, history);
+    });
+
     it('should mask Testplane input using the selector from the same group', async () => {
         const builder = await mkStaticReportBuilder_();
-        const history = [{n: 'setup', a: [], c: [
+        const steps = [{n: 'setup', a: [], g: true, c: [
             {n: '$', a: ['input[name="passwd"]']},
             {n: 'getAttribute', a: ['type']},
             {n: 'setValue', a: ['example']},
             {n: 'addValue', a: ['more']},
-            {n: '$', a: ['#search']},
+            {n: '$$', a: ['#search']},
             {n: 'setValue', a: ['query']}
         ]}];
+        const {history} = new TestplaneTestResultAdapter({history: steps}, {});
 
         await builder.addTestResult(stubTest_({history}));
 
         const [setup] = JSON.parse(dbClient.query({select: 'history'}).history);
         assert.deepEqual(setup.c.map(step => step.a[0]), ['input[name="passwd"]', 'type', 'XXXX', 'XXXX', '#search', 'query']);
+        assert.notProperty(setup.c[2], 'argSelectors');
     });
 
     it('should apply the same filter to Playwright input with inline or separate locators', async () => {

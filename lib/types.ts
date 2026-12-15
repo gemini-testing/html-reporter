@@ -315,8 +315,9 @@ export enum TestStepKey {
 }
 
 export interface TestStepCompressed {
-    /** Optional input context for masking, not stored in the report. */
-    selector?: string;
+    /** Adapter hints for masking, removed before saving the report. */
+    argSelectors?: string[];
+    nameInput?: {start: number; end: number; selector?: string};
     [TestStepKey.Name]: string;
     [TestStepKey.Args]: string[];
     [TestStepKey.Duration]: number;
