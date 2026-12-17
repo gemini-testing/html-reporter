@@ -63,6 +63,18 @@ describe('<State/>', () => {
 
     afterEach(() => sandbox.restore());
 
+    it('should show a successful ML match with its original comparison', () => {
+        const image = {stateName: 'card', status: SUCCESS, meta: {mlModel: 'default@1'}, diffImg: {path: 'diff.png'}, actualImg: {path: 'actual.png'}};
+        const ui = mkStateComponent({imageId: 'ml'}, {gui: true, tree: {images: {
+            byId: {ml: image}, stateById: {ml: {shouldBeOpened: true}}
+        }}});
+
+        assert.exists(ui.getByText('card ⋅ Accepted by ML'));
+        assert.isFalse(ui.getByTestId('test-accept').disabled);
+        assert.calledOnce(StateFail);
+        assert.notCalled(StateSuccess);
+    });
+
     describe('"Accept" button', () => {
         it('should not render button in static report', () => {
             const stateComponent = mkStateComponent({}, {gui: false});

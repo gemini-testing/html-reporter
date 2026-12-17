@@ -1,13 +1,13 @@
 import {createSelector} from 'reselect';
 import {getImages} from '@/static/new-ui/store/selectors';
 import {EntityType, TreeRoot} from '@/static/new-ui/features/suites/components/SuitesPage/types';
-import {ImageEntity, State} from '@/static/new-ui/types/store';
+import {State} from '@/static/new-ui/types/store';
 import {getNamedImages} from '@/static/new-ui/features/visual-checks/selectors';
 import {TreeViewData} from '@/static/new-ui/components/TreeView';
 import {Page, TestStatus, ViewMode} from '@/constants';
 import {matchTestName} from '@/static/modules/utils';
 import {checkSearchResultExits} from '@/static/modules/search';
-import {BrowserItem} from '@/types';
+import {BrowserItem, TreeImage} from '@/types';
 
 export const getVisualChecksViewMode = (state: State): ViewMode => {
     const realStatus = state.app.viewMode;
@@ -118,7 +118,7 @@ export const getVisualTreeViewData = createSelector(
                     browserId: item.browserId,
                     stateName: item.stateName,
                     images: [
-                        images[item.imageIds[item.imageIds.length - 1]] as ImageEntity
+                        images[item.imageIds[item.imageIds.length - 1]] as TreeImage
                     ]
                 },
                 parentNode

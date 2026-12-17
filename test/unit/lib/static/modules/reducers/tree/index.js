@@ -1945,6 +1945,24 @@ describe('lib/static/modules/reducers/tree', () => {
         });
 
         describe(`${actionNames.STATIC_ACCEPTER_UNSTAGE_SCREENSHOT} action`, () => {
+            it('should restore an ML match to success without marking its passing test as failed', () => {
+                const image = state.tree.images.byId.i3;
+                image.status = SUCCESS;
+                image.meta = {mlModel: 'default@1'};
+                state.staticImageAccepter.acceptableImages.i3.originalStatus = SUCCESS;
+                state.tree.results.byId.r2.status = SUCCESS;
+                delete state.tree.results.byId.r2.error;
+                state.tree.suites.byId.s2.status = SUCCESS;
+
+                const staged = reducer(state, {type: actionNames.STATIC_ACCEPTER_STAGE_SCREENSHOT, payload: ['i3']});
+                const undone = reducer(staged, {type: actionNames.STATIC_ACCEPTER_UNSTAGE_SCREENSHOT, payload: ['i3']});
+
+                assert.equal(staged.tree.images.byId.i3.status, STAGED);
+                assert.equal(undone.tree.images.byId.i3.status, SUCCESS);
+                assert.equal(undone.tree.results.byId.r2.status, SUCCESS);
+                assert.equal(undone.tree.suites.byId.s2.status, SUCCESS);
+            });
+
             it('should return original image status', () => {
                 const newState = reducer(state, {type: actionNames.STATIC_ACCEPTER_STAGE_SCREENSHOT, payload: ['i1']});
 

@@ -1,4 +1,14 @@
-import {ImageEntity, ImageEntityCommitted, ImageEntityError, ImageEntityFail, ImageEntityStaged, ImageEntitySuccess, ImageEntityUpdated} from '../../new-ui/types/store';
+import type {TreeImage, TreeImageDiff, TreeImageSuccessWithDiffData} from '@/types';
+import {TestStatus} from '@/constants';
+
+export const isSuccessWithDiffData = (image: TreeImage): image is TreeImageSuccessWithDiffData =>
+    image?.status === TestStatus.SUCCESS && 'diffImg' in image && Boolean(image.diffImg);
+
+export const canAcceptSuccessfulDiff = (image: TreeImage): boolean =>
+    isSuccessWithDiffData(image) && Boolean(image.actualImg?.path);
+
+export const hasDiffRects = (image?: TreeImage | null): image is TreeImageDiff & Required<Pick<TreeImageDiff, 'diffRects'>> =>
+    image?.status === TestStatus.FAIL && Boolean(image.diffRects?.length);
 
 class LinkCache {
     private static cache: Record<string, HTMLLinkElement | undefined> = {};
@@ -37,38 +47,22 @@ export function preloadImage(url: string): () => void {
     return () => LinkCache.dispose(url);
 }
 
-function hasExpectedImage(image: ImageEntity): image is ImageEntityFail | ImageEntitySuccess | ImageEntityUpdated {
-    return Object.hasOwn(image, 'expectedImg');
-}
-
-function hasActualImage(image: ImageEntity): image is ImageEntityFail | ImageEntityCommitted | ImageEntityError | ImageEntityStaged {
-    return Object.hasOwn(image, 'actualImg');
-}
-
-function hasDiffImage(image: ImageEntity): image is ImageEntityFail {
-    return Object.hasOwn(image, 'diffImg');
-}
-
-function hasRefImage(image: ImageEntity): image is ImageEntityFail {
-    return Object.hasOwn(image, 'refImg');
-}
-
-export function preloadImageEntity(image: ImageEntity): () => void {
+export function preloadImageEntity(image: TreeImage): () => void {
     const disposeCallbacks: (() => void)[] = [];
 
-    if (hasExpectedImage(image)) {
+    if ('expectedImg' in image) {
         disposeCallbacks.push(preloadImage(image.expectedImg.path));
     }
 
-    if (hasActualImage(image)) {
+    if ('actualImg' in image) {
         disposeCallbacks.push(preloadImage(image.actualImg.path));
     }
 
-    if (hasDiffImage(image)) {
+    if ('diffImg' in image) {
         disposeCallbacks.push(preloadImage(image.diffImg.path));
     }
 
-    if (hasRefImage(image)) {
+    if ('refImg' in image && image.refImg) {
         disposeCallbacks.push(preloadImage(image.refImg.path));
     }
 

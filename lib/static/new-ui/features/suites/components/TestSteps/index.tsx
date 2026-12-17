@@ -87,6 +87,9 @@ function TestStep({onItemClick, items, itemId, onMouseMove, isActive, className}
                         <div className={styles.stepContent}>
                             <span className={styles.stepTitle}>{item.title}</span>
                             <TestStepArgs args={item.args} isFailed={shouldHighlightFail} isActive={isActive}/>
+                            {item.labels?.map(({text, color}) => (
+                                <span key={text} className={classNames(styles.label, styles[color])}>{text}</span>
+                            ))}
                             {(item.repeat && item.repeat > 0) && <div className={styles.stepRepeat}>×{item.repeat}</div>}
                             {item.duration !== undefined && (
                                 <span

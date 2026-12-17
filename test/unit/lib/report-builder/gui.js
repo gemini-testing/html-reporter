@@ -34,8 +34,6 @@ describe('GuiReportBuilder', () => {
             htmlReporter
         };
 
-        TestplaneTestResultAdapter.create = (obj) => obj;
-
         dbClient = await SqliteClient.create({htmlReporter, reportPath: TEST_REPORT_PATH});
         imagesInfoSaver = sinon.createStubInstance(ImagesInfoSaver);
         imagesInfoSaver.save.callsFake(_.identity);
@@ -78,6 +76,7 @@ describe('GuiReportBuilder', () => {
     };
 
     beforeEach(() => {
+        sandbox.stub(TestplaneTestResultAdapter, 'create').callsFake(_.identity);
         sandbox.stub(fs, 'copy').resolves();
         sandbox.stub(fs, 'mkdirs').resolves();
         sandbox.stub(fs, 'mkdirsSync');

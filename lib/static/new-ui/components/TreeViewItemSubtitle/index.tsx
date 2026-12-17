@@ -21,7 +21,8 @@ import {Icon} from '@gravity-ui/uikit';
 import {Camera, CircleXmark, CircleCheck} from '@gravity-ui/icons';
 import {AssertViewResult} from '@/static/new-ui/components/AssertViewResult';
 import {AcceptButton} from '@/static/new-ui/components/AcceptButton';
-import {ImageEntity} from '@/static/new-ui/types/store';
+import {isSuccessWithDiffData} from '@/static/modules/utils/imageEntity';
+import type {TreeImage} from '@/types';
 
 interface TreeViewItemSubtitleProps {
     item: TreeViewItemData;
@@ -32,7 +33,7 @@ interface TreeViewItemSubtitleProps {
 }
 
 interface ImageEntityComponentProps {
-    imageEntity: ImageEntity;
+    imageEntity: TreeImage;
     scrollContainerRef: React.RefObject<HTMLElement>;
     isVisualChecksPage: boolean;
     diffMode: DiffModeId;
@@ -40,7 +41,7 @@ interface ImageEntityComponentProps {
     onInitialHeightCapture: (stateName: string, height: number) => void;
 }
 
-const getMaxWidth = (imageEntity: ImageEntity, diffMode: DiffModeId): string | number => {
+const getMaxWidth = (imageEntity: TreeImage, diffMode: DiffModeId): string | number => {
     const padding = 28;
 
     if (
@@ -55,7 +56,7 @@ const getMaxWidth = (imageEntity: ImageEntity, diffMode: DiffModeId): string | n
             return imageEntity?.actualImg?.size?.width + padding;
         }
 
-        if (imageEntity.status === TestStatus.SUCCESS) {
+        if (imageEntity.status === TestStatus.SUCCESS && 'expectedImg' in imageEntity) {
             return imageEntity?.expectedImg?.size?.width + padding;
         }
     }
@@ -69,6 +70,7 @@ const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerR
     const [isFocused, setFocused] = useState(false);
     const imageDiffRef = useRef<HTMLDivElement>(null);
     const maxWidth = getMaxWidth(imageEntity, diffMode);
+    const isCollapsedDiff = !isVisualChecksPage && isSuccessWithDiffData(imageEntity);
 
     useLayoutEffect(() => {
         if (imageEntity.status === TestStatus.FAIL && imageDiffRef.current) {
@@ -92,7 +94,7 @@ const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerR
             <span className={styles.imageStatus}>
                 {!isVisualChecksPage && <Icon data={Camera} width={16} height={16}/>} {imageEntity.stateName} ⋅ {getAssertViewStatusMessage(imageEntity)}
             </span>
-            {(!isHideScreenshots || isVisualChecksPage) && (
+            {!isCollapsedDiff && (isVisualChecksPage || !isHideScreenshots) && (
                 <div className={styles.imageDiff} ref={imageDiffRef} style={imageDiffStyle}>
                     <AssertViewResult
                         labelClassName={styles.imageLabel}
@@ -102,15 +104,17 @@ const ImageEntityComponent = ({imageEntity, isVisualChecksPage, scrollContainerR
                     />
                 </div>
             )}
-            <div className={styles.acceptButtonContainer}>
-                <AcceptButton
-                    isFocused={isFocused}
-                    className={styles.acceptButton}
-                    imageId={imageEntity.id}
-                    isLastResult={true}
-                    view="outlined"
-                />
-            </div>
+            {!isCollapsedDiff && (
+                <div className={styles.acceptButtonContainer}>
+                    <AcceptButton
+                        isFocused={isFocused}
+                        className={styles.acceptButton}
+                        imageId={imageEntity.id}
+                        isLastResult={true}
+                        view="outlined"
+                    />
+                </div>
+            )}
         </div>
     );
 };

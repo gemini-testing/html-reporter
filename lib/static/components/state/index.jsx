@@ -16,6 +16,8 @@ import {isAcceptable, isNodeStaged, isNodeSuccessful, isScreenRevertable} from '
 import {isSuccessStatus, isFailStatus, isErrorStatus, isUpdatedStatus, isIdleStatus, isStagedStatus, isCommitedStatus} from '../../../common-utils';
 import {Disclosure} from '@gravity-ui/uikit';
 import {ChevronsExpandUpRight, Check, ArrowUturnCcwDown} from '@gravity-ui/icons';
+import {canAcceptSuccessfulDiff, isSuccessWithDiffData} from '@/static/modules/utils/imageEntity';
+import {isAcceptedByML} from '@/common-utils';
 import {getDisplayedDiffPercentValue} from '@/static/new-ui/components/DiffViewer/utils';
 import {AnalyticsContext} from '@/static/new-ui/providers/analytics';
 
@@ -37,6 +39,7 @@ class State extends Component {
             stateName: PropTypes.string,
             expectedImg: PropTypes.object,
             actualImg: PropTypes.object,
+            meta: PropTypes.shape({mlModel: PropTypes.string}),
             diffRatio: PropTypes.number,
             differentPixels: PropTypes.number
         }).isRequired,
@@ -103,7 +106,7 @@ class State extends Component {
         }
 
         const {node, imageId, result, isScreenshotAccepterDisabled, isStaticImageAccepterEnabled, isStaticAccepterAcceptDisabled} = this.props;
-        const isAcceptDisabled = !isAcceptable(node) || (isStaticImageAccepterEnabled && isStaticAccepterAcceptDisabled);
+        const isAcceptDisabled = !canAcceptSuccessfulDiff(node) && (!isAcceptable(node) || (isStaticImageAccepterEnabled && isStaticAccepterAcceptDisabled));
         const isFindSameDiffDisabled = !isFailStatus(node.status) || isStaticImageAccepterEnabled;
 
         if (isAcceptDisabled && isFindSameDiffDisabled && isScreenshotAccepterDisabled) {
@@ -180,6 +183,9 @@ class State extends Component {
         );
 
         let displayedText = image.stateName;
+        if (isAcceptedByML(image)) {
+            displayedText += ' ⋅ Accepted by ML';
+        }
 
         if (image.differentPixels && image.diffRatio) {
             const displayedDiffPercent = getDisplayedDiffPercentValue(image.diffRatio);
@@ -197,6 +203,8 @@ class State extends Component {
 
         if (isErrorStatus(status)) {
             elem = <StateError result={result} image={image} />;
+        } else if (isSuccessWithDiffData(image)) {
+            elem = <StateFail image={image} />;
         } else if (isSuccessStatus(status) || isUpdatedStatus(status) || (isIdleStatus(status) && get(image.expectedImg, 'path'))) {
             elem = <StateSuccess status={status} expectedImg={image.expectedImg} />;
         } else if (isStagedStatus(status) || isCommitedStatus(status)) {

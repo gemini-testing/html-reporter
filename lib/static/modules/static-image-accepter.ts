@@ -1,9 +1,8 @@
 import PropTypes from 'prop-types';
 import {get} from 'lodash';
-import type {ReporterConfig} from '../../types';
+import type {ReporterConfig, TreeImage} from '../../types';
 import {COMMITED, STAGED} from '../../constants';
 import * as localStorage from './local-storage-wrapper';
-import {ImageEntity, ImageEntityFail} from '@/static/new-ui/types/store';
 
 let isEnabled: boolean | null = null;
 
@@ -16,7 +15,7 @@ export interface AcceptableImage {
     originalStatus: string;
 }
 
-type ImagesById = Record<string, ImageEntity>;
+type ImagesById = Record<string, TreeImage>;
 
 interface LocalStorageValue {
     date: string,
@@ -67,17 +66,19 @@ export const formatCommitPayload = (
         .map(image => ({imageId: image.id, stateNameImageId: image.stateNameImageId}))
         .concat(extraImages);
 
-    if (imagesToCommit.find(({imageId}) => !imagesById[imageId].refImg?.relativePath)) {
-        throw new Error(`The version of your tool does not support static image accepter: missing "relativePath"`);
-    }
+    return imagesToCommit.map(({imageId, stateNameImageId}) => {
+        const image = imagesById[imageId];
 
-    return imagesToCommit.map(({imageId, stateNameImageId}) => ({
-        id: imageId,
-        stateNameImageId,
-        image: (imagesById[imageId] as ImageEntityFail).actualImg.path,
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        path: (imagesById[imageId] as ImageEntityFail).refImg.relativePath!
-    }));
+        if (!('refImg' in image) || !image.refImg?.relativePath) {
+            throw new Error(`The version of your tool does not support static image accepter: missing "relativePath"`);
+        }
+
+        if (!('actualImg' in image)) {
+            throw new Error(`Missing actual image for "${imageId}"`);
+        }
+
+        return {id: imageId, stateNameImageId, image: image.actualImg.path, path: image.refImg.relativePath};
+    });
 };
 
 const getLocalStorageCommitedImages = (): Record<string, string> => {

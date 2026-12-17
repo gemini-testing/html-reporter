@@ -4,7 +4,7 @@ import os from 'node:os';
 import {CommanderStatic} from '@gemini-testing/commander';
 import fs from 'fs-extra';
 import _ from 'lodash';
-import looksSame, {CoordBounds} from 'looks-same';
+import looksSame from 'looks-same';
 import PQueue from 'p-queue';
 import type {Response} from 'express';
 
@@ -31,13 +31,14 @@ import {ToolAdapter} from '../../adapters/tool';
 import type {GuiCliOptions, ServerArgs} from '../index';
 import type {TestBranch, TestEqualDiffsData, TestRefUpdateData} from '../../tests-tree-builder/gui';
 import type {ReporterTestResult} from '../../adapters/test-result';
-import type {Tree, TreeImage} from '../../tests-tree-builder/base';
+import type {Tree} from '../../tests-tree-builder/base';
 import {createTreePatch, snapshotTree, TreePatch, TreePatchScope} from '../../tests-tree-builder/tree-patch';
 import type {TestSpec} from '../../adapters/tool/types';
 import type {
     AssertViewResult,
+    TreeImage,
     ImageFile,
-    ImageInfoDiff, ImageInfoUpdated, ImageInfoWithState,
+    ImageInfoUpdated, ImageInfoWithState,
     ReporterConfig, TestSpecByPath, RefImageFile
 } from '../../types';
 import type {TestAdapter} from '../../adapters/test/index';
@@ -537,7 +538,7 @@ export class ToolRunner {
         const [selectedImage, ...comparedImages] = this._ensureReportBuilder().getImageDataToFindEqualDiffs(imageIds);
 
         const imagesWithEqualBrowserName = comparedImages.filter((image) => image.browserName === selectedImage.browserName);
-        const imagesWithEqualDiffSizes = filterByEqualDiffSizes(imagesWithEqualBrowserName, (selectedImage as ImageInfoDiff).diffClusters);
+        const imagesWithEqualDiffSizes = filterByEqualDiffSizes(imagesWithEqualBrowserName, selectedImage?.diffClusters);
 
         return _.isEmpty(imagesWithEqualDiffSizes) ? [] : [selectedImage].concat(imagesWithEqualDiffSizes);
     }
@@ -646,7 +647,7 @@ export class ToolRunner {
     }
 
     async findEqualDiffs(images: TestEqualDiffsData[]): Promise<string[]> {
-        const [selectedImage, ...comparedImages] = images as (ImageInfoDiff & {diffClusters: CoordBounds[]})[];
+        const [selectedImage, ...comparedImages] = images;
         const {tolerance, antialiasingTolerance} = this.config;
         const compareOpts = {tolerance, antialiasingTolerance, stopOnFirstFail: true, shouldCluster: false};
 
@@ -685,7 +686,7 @@ export class ToolRunner {
             return image;
         }));
 
-        return comparisons.filter(Boolean).map(image => (image as TestEqualDiffsData).id);
+        return comparisons.flatMap(image => image ? [image.id] : []);
     }
 
     async run(tests: TestSpec[] = [], runParams: RunParams = {retry: true}): Promise<boolean> {

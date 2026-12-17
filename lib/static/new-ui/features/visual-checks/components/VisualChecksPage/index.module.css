@@ -17,12 +17,15 @@
     --g-color-text-primary: var(--g-color-text-complementary);
     color: var(--g-color-text-complementary);
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     margin-bottom: 8px;
     align-items: center;
 
-    @container (width < 790px) {
-        .action-button {
+    @container (width < 1020px) {
+        gap: 8px;
+
+        .action-button, .go-to-test {
             padding: 0 6px;
 
             :global(.g-button__text), :global(.g-select-control__option-text) {

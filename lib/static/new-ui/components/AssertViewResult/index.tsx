@@ -1,16 +1,18 @@
 import React, {ReactNode} from 'react';
 import classNames from 'classnames';
 
-import {ImageEntity} from '@/static/new-ui/types/store';
+import {hasDiffRects, isSuccessWithDiffData} from '@/static/modules/utils/imageEntity';
+import type {TreeImage} from '@/types';
 import {DiffModeId, TestStatus} from '@/constants';
 import {DiffViewer} from '../DiffViewer';
+import {DiffRectHighlights} from '../Screenshot/DiffRectHighlights';
 import {Screenshot} from '@/static/new-ui/components/Screenshot';
 import {ImageLabel} from '@/static/new-ui/components/ImageLabel';
 import {getImageDisplayedSize} from '@/static/new-ui/utils';
 import styles from './index.module.css';
 
 interface AssertViewResultProps {
-    result: ImageEntity;
+    result: TreeImage;
     style?: React.CSSProperties;
     diffMode: DiffModeId;
     labelClassName?: string;
@@ -18,8 +20,8 @@ interface AssertViewResultProps {
 }
 
 export function AssertViewResult({result, diffMode, style, labelClassName, magnifier}: AssertViewResultProps): ReactNode {
-    if (result.status === TestStatus.FAIL) {
-        return (
+    if (result.status === TestStatus.FAIL || isSuccessWithDiffData(result)) {
+        const viewer = (
             <DiffViewer
                 labelClassName={labelClassName}
                 diffMode={diffMode}
@@ -27,9 +29,16 @@ export function AssertViewResult({result, diffMode, style, labelClassName, magni
                 {...result}
             />
         );
+        if (hasDiffRects(result)) {
+            return <DiffRectHighlights rects={result.diffRects}
+                referenceOffsetY={result.meta?.referenceOffsetY} referencePath={result.expectedImg.path}>
+                {viewer}
+            </DiffRectHighlights>;
+        }
+        return viewer;
     }
 
-    if (result.status === TestStatus.ERROR) {
+    if (result.status === TestStatus.ERROR || (result.status === TestStatus.SUCCESS && !('expectedImg' in result))) {
         return (
             <div className={styles.screenshotContainer}>
                 <ImageLabel className={labelClassName} title={'Actual'} subtitle={getImageDisplayedSize(result.actualImg)} />

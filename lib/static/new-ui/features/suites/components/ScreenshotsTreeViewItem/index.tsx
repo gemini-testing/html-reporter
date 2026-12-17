@@ -4,7 +4,8 @@ import React, {ReactNode, createRef, useCallback, useEffect, useRef} from 'react
 import {useSelector} from 'react-redux';
 
 import {AssertViewResult} from '@/static/new-ui/components/AssertViewResult';
-import {ImageEntity} from '@/static/new-ui/types/store';
+import {isSuccessWithDiffData} from '@/static/modules/utils/imageEntity';
+import type {TreeImage} from '@/types';
 import {TestStatus, Page} from '@/constants';
 import {getCurrentBrowser, getCurrentResult, getCurrentBrowserId} from '@/static/new-ui/features/suites/selectors';
 import {DiffModeSelector} from '@/static/new-ui/components/DiffModeSelector';
@@ -19,7 +20,7 @@ import {useIsRunning} from '@/static/new-ui/hooks/useIsRunning';
 import {AcceptButton} from '@/static/new-ui/components/AcceptButton';
 
 interface ScreenshotsTreeViewItemProps {
-    image: ImageEntity;
+    image: TreeImage;
     style?: React.CSSProperties;
 }
 
@@ -51,7 +52,7 @@ export function ScreenshotsTreeViewItem(props: ScreenshotsTreeViewItemProps): Re
     const isRunning = useIsRunning();
     const isProcessing = useSelector(state => state.processing);
 
-    const isDiffModeSwitcherVisible = props.image.status === TestStatus.FAIL && props.image.diffImg;
+    const isDiffModeSwitcherVisible = (props.image.status === TestStatus.FAIL || isSuccessWithDiffData(props.image)) && props.image.diffImg;
 
     const currentBrowser = useSelector(getCurrentBrowser);
     const currentResult = useSelector(getCurrentResult);
@@ -100,12 +101,12 @@ export function ScreenshotsTreeViewItem(props: ScreenshotsTreeViewItemProps): Re
 
     return (
         <div style={props.style} className={styles.container} ref={ref} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
-            {props.image.status !== TestStatus.SUCCESS && (
+            {(props.image.status !== TestStatus.SUCCESS || isDiffModeSwitcherVisible) && (
                 <div className={styles.toolbarContainer}>
                     {!isDiffModeSwitcherVisible && (
                         <AssertViewStatus image={props.image}/>
                     )}
-                    {isDiffModeSwitcherVisible && <DiffModeSelector qa="diff-mode-select"/>}
+                    {isDiffModeSwitcherVisible && <DiffModeSelector qa="diff-mode-select" image={props.image}/>}
                     <Flex className={styles.buttonsContainer} gap={2}>
                         <Button
                             view="outlined"
