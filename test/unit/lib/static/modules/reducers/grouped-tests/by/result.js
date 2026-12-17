@@ -1,4 +1,5 @@
 const proxyquire = require('proxyquire');
+const {FAIL, SUCCESS} = require('lib/constants');
 const {ERROR_KEY, RESULT_KEYS} = require('lib/constants/group-tests');
 const {mkImage, mkStateTree} = require('../../../../state-utils');
 
@@ -100,10 +101,19 @@ describe('lib/static/modules/reducers/grouped-tests/by/result', () => {
             );
         });
 
+        it('should not group successful comparisons with saved diff images as errors', () => {
+            const imagesById = mkImage({id: 'img-1', status: SUCCESS, diffImg: {}});
+            handleResults_([{imageIds: ['img-1']}]);
+
+            module.groupResult({group: {byKey: {}}, groupKey: ERROR_KEY, tree: mkStateTree({imagesById})});
+
+            assert.notCalled(addGroupItem);
+        });
+
         it('should collect image comparison fails', () => {
             const group = {byKey: {}};
             const results = [{imageIds: ['img-1']}];
-            const imagesById = {...mkImage({id: 'img-1', diffImg: {}})};
+            const imagesById = {...mkImage({id: 'img-1', status: FAIL, diffImg: {}})};
             const tree = mkStateTree({imagesById});
 
             handleResults_(results);

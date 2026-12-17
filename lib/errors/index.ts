@@ -1,5 +1,4 @@
-import {CoordBounds} from 'looks-same';
-import {DiffOptions, ImageFile} from '../types';
+import type {ComparisonDetails, DiffOptions, ImageFile} from '../types';
 import type {ValueOf} from 'type-fest';
 
 export const ErrorName = {
@@ -12,7 +11,7 @@ export const ErrorName = {
 export type ErrorName = ValueOf<typeof ErrorName>;
 export type ErrorNames = typeof ErrorName;
 
-export interface ImageDiffError {
+export interface ImageDiffError extends ComparisonDetails {
     name: ErrorNames['IMAGE_DIFF'];
     message: string;
     stack: string;
@@ -20,11 +19,8 @@ export interface ImageDiffError {
     diffOpts: DiffOptions;
     currImg: ImageFile;
     refImg: ImageFile;
-    diffClusters: CoordBounds[];
     diffBuffer?: ArrayBuffer;
     diffImg?: ImageFile;
-    differentPixels?: number; // defined if hermione >= 8.2.0
-    diffRatio?: number; // defined if hermione >= 8.2.0
 }
 
 export interface NoRefImageError {

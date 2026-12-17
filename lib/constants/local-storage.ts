@@ -11,6 +11,7 @@ export enum Theme {
 }
 
 export const TIME_TRAVEL_PLAYER_VISIBILITY_KEY = 'time-travel-player-visibility';
+export const DIFF_RECTS_VISIBILITY_KEY = 'diff-rects-visibility';
 export const TWO_UP_DIFF_VISIBILITY_KEY = '2up-diff-visibility';
 export const TWO_UP_FIT_MODE_KEY = '2up-fit-mode';
 export const HIDE_TREE_VIEW_SCREENSHOTS = 'hide-tree-view-screenshots';

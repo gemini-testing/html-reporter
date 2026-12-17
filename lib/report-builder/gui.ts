@@ -4,8 +4,8 @@ import {GuiTestsTreeBuilder, GuiTestsTreeBuilderState, TestBranch, TestEqualDiff
 import {UPDATED, DB_COLUMNS, TestStatus, DEFAULT_TITLE_DELIMITER, IDLE, SKIPPED, SUCCESS, UNKNOWN_ATTEMPT} from '../constants';
 import {ConfigForStaticFile, getConfigForStaticFile} from '../server-utils';
 import {ReporterTestResult} from '../adapters/test-result';
-import {Tree, TreeImage} from '../tests-tree-builder/base';
-import {ImageInfoFull, ImageInfoWithState, ReporterConfig} from '../types';
+import {Tree} from '../tests-tree-builder/base';
+import {ImageInfoFull, ImageInfoWithState, ReporterConfig, TreeImage} from '../types';
 import {determineStatus, isUpdatedStatus} from '../common-utils';
 import {HtmlReporterValues} from '../plugin-api';
 import {StaticTestsTreeBuilder} from '../tests-tree-builder/static';
@@ -297,15 +297,14 @@ export class GuiReportBuilder extends StaticReportBuilder {
     }
 
     getUpdatedReferenceTestStatus(testResult: ReporterTestResult): TestStatus {
-        const getStateName = (imageInfo: ImageInfoFull): string => (imageInfo as ImageInfoWithState).stateName;
         const resultId = testResult.id;
         const originalResult = this._testsTree.getTestBranch(resultId);
-        const omittedImageStates = testResult.imagesInfo.map(getStateName);
+        const omittedImageStates = testResult.imagesInfo.flatMap(image => 'stateName' in image ? [image.stateName] : []);
 
         const estimatedStatus = determineStatus({
             status: originalResult.result.status,
             error: originalResult.result.error,
-            imagesInfo: originalResult.images.filter(image => !omittedImageStates.includes(getStateName(image)))
+            imagesInfo: originalResult.images.filter(image => !image.stateName || !omittedImageStates.includes(image.stateName))
         });
 
         return estimatedStatus === SUCCESS ? UPDATED : estimatedStatus;

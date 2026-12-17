@@ -9,7 +9,7 @@ import {logger} from '../../common-utils';
 import {DATABASE_URLS_JSON_NAME, DB_CURRENT_VERSION, LOCAL_DATABASE_NAME} from '../../constants';
 import {makeSqlDatabaseFromFile, mergeTables} from '../../db-utils/server';
 import {TestEqualDiffsData, TestRefUpdateData} from '../../tests-tree-builder/gui';
-import {ImageInfoDiff, ImageSize} from '../../types';
+import {ImageSize} from '../../types';
 import {backupAndReset, getDatabaseVersion, migrateDatabase} from '../../db-utils/migrations';
 
 import makeDebug from 'debug';
@@ -108,9 +108,7 @@ export const filterByEqualDiffSizes = (imagesInfo: TestEqualDiffsData[], refDiff
     const refDiffSizes = refDiffClusters.map(getDiffClusterSizes);
 
     return _.filter(imagesInfo, (imageInfo) => {
-        const imageInfoFail = imageInfo as ImageInfoDiff;
-
-        const imageDiffSizes = imageInfoFail.diffClusters?.map(getDiffClusterSizes) ?? [];
+        const imageDiffSizes = imageInfo.diffClusters.map(getDiffClusterSizes);
         const equal = compareDiffSizes(imageDiffSizes, refDiffSizes);
 
         if (!equal) {
@@ -118,7 +116,7 @@ export const filterByEqualDiffSizes = (imagesInfo: TestEqualDiffsData[], refDiff
         }
 
         if (!_.isEqual(imageDiffSizes, refDiffSizes)) {
-            imageInfoFail.diffClusters = reorderClustersByEqualSize(imageInfoFail.diffClusters ?? [], imageDiffSizes, refDiffSizes);
+            imageInfo.diffClusters = reorderClustersByEqualSize(imageInfo.diffClusters, imageDiffSizes, refDiffSizes);
         }
 
         return true;

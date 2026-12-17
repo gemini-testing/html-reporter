@@ -1,6 +1,6 @@
 import {ReporterTestResult} from '../index';
 import {DbTestResult} from '../../../sqlite-client';
-import {getError, getUrlWithBase} from '../../../common-utils';
+import {getError, getUrlWithBase, isAcceptedByML} from '../../../common-utils';
 import _ from 'lodash';
 
 interface Options {
@@ -33,6 +33,11 @@ export class DbTestResultTransformer {
             sessionId: testResult.sessionId
         });
         const metaInfo = _.omitBy(metaInfoFull, _.isEmpty);
+
+        // Add the boolean after cleanup because _.isEmpty treats true as empty.
+        if (imagesInfo.some(isAcceptedByML)) {
+            metaInfo.acceptedByML = true;
+        }
 
         return {
             suitePath: testResult.testPath,

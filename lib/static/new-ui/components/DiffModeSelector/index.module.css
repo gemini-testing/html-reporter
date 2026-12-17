@@ -1,7 +1,12 @@
 .diff-mode-container {
     flex-grow: 1;
     display: flex;
+    gap: 8px;
     min-width: 100px;
+
+    &.with-diff-rects {
+        min-width: 136px;
+    }
 
     &:not(.only-select) {
         container-type: inline-size;
@@ -16,7 +21,7 @@
     display: none;
 }
 
-@container (max-width: 500px) {
+@container (max-width: 525px) {
     .diff-mode-switcher {
         display: none !important;
     }

@@ -6,6 +6,9 @@ import {ArrowRightArrowLeft} from '@gravity-ui/icons';
 
 import {getAvailableDiffModes} from '@/static/new-ui/utils/diffModes';
 import {DiffModeId, Page} from '@/constants';
+import {hasDiffRects} from '@/static/modules/utils/imageEntity';
+import type {TreeImage} from '@/types';
+import {DiffRectsButton} from '@/static/new-ui/components/Screenshot/DiffRectHighlights';
 import styles from './index.module.css';
 import {usePage} from '@/static/new-ui/hooks/usePage';
 import {setDiffMode} from '@/static/modules/actions';
@@ -14,6 +17,7 @@ import {setVisualChecksDiffMode} from '@/static/modules/actions/visual-checks-pa
 interface DiffModeSelectorProps {
     className?: string;
     onlySelect?: boolean;
+    image?: TreeImage | null;
     qa?: string;
 }
 
@@ -28,9 +32,14 @@ export const DiffModeSelector = (props: DiffModeSelectorProps): ReactNode => {
     };
 
     const availableDiffModes = getAvailableDiffModes(page);
+    const showDiffRectsButton = hasDiffRects(props.image);
+    const className = classnames(styles.diffModeContainer, props.className, {
+        [styles.onlySelect]: props.onlySelect,
+        [styles.withDiffRects]: showDiffRectsButton
+    });
 
     return (
-        <div className={classnames(styles.diffModeContainer, props.className, props.onlySelect && styles.onlySelect)} data-qa="diff-mode-container">
+        <div className={className} data-qa="diff-mode-container">
             {!props.onlySelect && (
                 <RadioButton onUpdate={onDiffModeChangeHandler} value={diffMode} className={styles.diffModeSwitcher}>
                     {availableDiffModes.map(diffMode =>
@@ -55,6 +64,7 @@ export const DiffModeSelector = (props: DiffModeSelectorProps): ReactNode => {
                     )}
                 </Select>
             </Tooltip>
+            {showDiffRectsButton && <DiffRectsButton/>}
         </div>
     );
 };

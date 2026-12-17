@@ -21,9 +21,9 @@ import type {
     ImageBase64,
     ImageBuffer,
     ImageFile,
-    ImageInfoDiff,
     ImageInfoFull,
     ImageInfoWithState,
+    TreeImage,
     TestError
 } from './types';
 import type {ReporterTestResult} from './adapters/test-result';
@@ -47,6 +47,9 @@ const statusPriority: TestStatus[] = [
 ];
 
 export const logger = pick(console, ['log', 'warn', 'error']);
+
+export const isAcceptedByML = (image: ImageInfoFull | TreeImage): boolean =>
+    image?.status === SUCCESS && 'meta' in image && Boolean(image.meta?.mlModel);
 
 export const isSuccessStatus = (status: TestStatus): boolean => status === SUCCESS;
 export const isFailStatus = (status: TestStatus): status is TestStatus.FAIL => status === FAIL;
@@ -140,9 +143,9 @@ export const hasNoRefImageErrors = ({assertViewResults = []}: {assertViewResults
     return assertViewResults.some((assertViewResult) => isNoRefImageError(assertViewResult));
 };
 
-export const hasFailedImages = (imagesInfo: ImageInfoFull[] = []): boolean => {
-    return imagesInfo.some((imageInfo: ImageInfoFull) => {
-        return (imageInfo as ImageInfoDiff).stateName &&
+export const hasFailedImages = (imagesInfo: (ImageInfoFull | TreeImage)[] = []): boolean => {
+    return imagesInfo.some(imageInfo => {
+        return 'stateName' in imageInfo && imageInfo.stateName &&
             (isErrorStatus(imageInfo.status) || isFailStatus(imageInfo.status) || isNoRefImageError(imageInfo) || isImageDiffError(imageInfo));
     });
 };
@@ -183,7 +186,9 @@ export const hasDiff = (assertViewResults: {name?: string}[]): boolean => {
 };
 
 /* This method tries to determine true status of testResult by using fields like error, imagesInfo */
-export const determineStatus = (testResult: Pick<ReporterTestResult, 'status' | 'error' | 'imagesInfo'>): TestStatus => {
+export const determineStatus = (testResult: Pick<ReporterTestResult, 'status' | 'error'> & {
+    imagesInfo: (ImageInfoFull | TreeImage)[];
+}): TestStatus => {
     if (
         !hasFailedImages(testResult.imagesInfo) &&
         !isSkippedStatus(testResult.status) &&
@@ -192,7 +197,7 @@ export const determineStatus = (testResult: Pick<ReporterTestResult, 'status' | 
         return SUCCESS;
     }
 
-    const imageErrors = (testResult.imagesInfo ?? []).map(imagesInfo => (imagesInfo as {error: {name?: string}}).error ?? {});
+    const imageErrors = (testResult.imagesInfo ?? []).map(image => 'error' in image ? image.error ?? {} : {});
     if (hasDiff(imageErrors) || hasNoRefImageErrors({assertViewResults: imageErrors})) {
         return FAIL;
     }

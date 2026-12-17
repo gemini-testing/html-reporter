@@ -1,7 +1,7 @@
 import {determineFinalStatus, getShortMD5} from '../common-utils';
 import {BrowserVersions, DEFAULT_TITLE_DELIMITER, TestStatus} from '../constants';
 import {ReporterTestResult} from '../adapters/test-result';
-import {ErrorDetails, ImageInfoFull} from '../types';
+import {ErrorDetails, ImageInfoFull, TreeImage} from '../types';
 import {TreeTestResultTransformer} from '../adapters/test-result/transformers/tree';
 import {DbTestResult} from '../sqlite-client';
 
@@ -36,11 +36,6 @@ export interface TreeSuite {
     suiteIds?: string[];
     browserIds?: string[];
 }
-
-export type TreeImage = {
-    id: string;
-    parentId: string;
-} & ImageInfoFull;
 
 export interface Tree {
     suites: {
@@ -232,7 +227,8 @@ export class BaseTestsTreeBuilder {
 
     protected _addImages(imageIds: string[], {imagesInfo, parentId}: ImagesPayload): void {
         imageIds.forEach((id, ind) => {
-            this._tree.images.byId[id] = {...imagesInfo[ind], id, parentId};
+            // ImagesInfoSaver has already replaced buffers and base64 screenshots with file references.
+            this._tree.images.byId[id] = {...imagesInfo[ind], id, parentId} as TreeImage;
             this._tree.images.allIds.push(id);
         });
     }

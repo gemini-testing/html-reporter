@@ -1,5 +1,5 @@
 import {TestStatus} from '@/constants';
-import {ImageEntity} from '@/static/new-ui/types/store';
+import type {TreeImage} from '@/types';
 
 export enum EntityType {
     Group = 'group',
@@ -17,7 +17,7 @@ export interface TreeViewItemData {
     tags: string[];
     errorTitle?: string;
     errorStack?: string;
-    images?: ImageEntity[];
+    images?: TreeImage[];
     parentData?: TreeViewItemData;
     skipReason?: string;
     browserId?: string;

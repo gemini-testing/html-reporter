@@ -1,10 +1,8 @@
-import {CoordBounds} from 'looks-same';
 import {Page, BrowserFeature, DiffModeId, Feature, TestStatus, ViewMode, TwoUpFitMode} from '@/constants';
 import {
     Attachment,
     BrowserItem,
-    ImageFile,
-    RefImageFile,
+    TreeImage,
     StoreReporterConfig,
     TestError,
     TestStepCompressed
@@ -73,7 +71,7 @@ export interface ResultEntityCommon {
     imageIds: string[];
     status: TestStatus;
     timestamp: number;
-    metaInfo: Record<string, string>;
+    metaInfo: Record<string, unknown> & {url?: string; browserVersion?: string};
     suiteUrl?: string;
     history?: TestStepCompressed[];
     error?: TestError;
@@ -93,64 +91,6 @@ export interface ResultEntityError extends ResultEntityCommon {
 export type ResultEntity = ResultEntityCommon | ResultEntityError;
 
 export const isResultEntityError = (result: ResultEntity): result is ResultEntityError => result.status === TestStatus.ERROR;
-
-interface ImageEntityCommon {
-    id: string;
-    /** @note Corresponding ResultEntity id */
-    parentId: string;
-}
-
-export interface ImageEntitySuccess extends ImageEntityCommon {
-    status: TestStatus.SUCCESS;
-    stateName: string;
-    expectedImg: ImageFile;
-    refImg: RefImageFile;
-}
-
-export interface ImageEntityUpdated extends ImageEntityCommon {
-    status: TestStatus.UPDATED;
-    stateName: string;
-    expectedImg: ImageFile;
-    refImg: RefImageFile;
-}
-
-export interface ImageEntityStaged extends ImageEntityCommon {
-    status: TestStatus.STAGED;
-    stateName: string;
-    actualImg: ImageFile;
-    refImg: RefImageFile;
-}
-
-export interface ImageEntityCommitted extends ImageEntityCommon {
-    status: TestStatus.COMMITED;
-    stateName: string;
-    actualImg: ImageFile;
-    refImg: RefImageFile;
-}
-
-export interface ImageEntityError extends ImageEntityCommon {
-    status: TestStatus.ERROR;
-    stateName?: string;
-    actualImg: ImageFile;
-    error?: TestError;
-    refImg?: RefImageFile;
-}
-
-export interface ImageEntityFail extends ImageEntityCommon {
-    status: TestStatus.FAIL;
-    stateName: string;
-    diffClusters: CoordBounds[];
-    diffImg: ImageFile;
-    actualImg: ImageFile;
-    expectedImg: ImageFile;
-    refImg: RefImageFile;
-    differentPixels: number;
-    diffRatio: number;
-}
-
-export type ImageEntity = ImageEntityError | ImageEntityFail | ImageEntitySuccess | ImageEntityUpdated | ImageEntityStaged | ImageEntityCommitted;
-
-export const isImageEntityFail = (image: ImageEntity): image is ImageEntityFail => Boolean((image as ImageEntityFail).stateName);
 
 export interface SuiteState {
     shouldBeOpened: boolean;
@@ -182,7 +122,7 @@ export interface TreeEntity {
         stateById: Record<string, BrowserState>
     };
     images: {
-        byId: Record<string, ImageEntity>;
+        byId: Record<string, TreeImage>;
     }
     results: {
         byId: Record<string, ResultEntity>;

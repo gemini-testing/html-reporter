@@ -1,6 +1,5 @@
 import {TestStatus} from '@/constants';
-import {ImageFile} from '@/types';
-import {ImageEntity} from '@/static/new-ui/types/store';
+import {ImageFile, TreeImage} from '@/types';
 
 export enum StepType {
     Action,
@@ -8,6 +7,11 @@ export enum StepType {
     ErrorInfo,
     SingleImage,
     AssertViewResult
+}
+
+export interface StepLabel {
+    text: string;
+    color: 'green';
 }
 
 export interface Action {
@@ -18,6 +22,8 @@ export interface Action {
     duration?: number;
     startTime?: number;
     isGroup: boolean;
+    labels?: StepLabel[];
+    collapsedByDefault?: boolean;
     hasChildren: boolean;
     repeat?: number;
 }
@@ -44,7 +50,7 @@ export interface SingleImage {
 
 export interface AssertViewResult {
     type: StepType.AssertViewResult;
-    result: ImageEntity;
+    result: TreeImage;
     repeat?: number;
 }
 

@@ -1,4 +1,5 @@
-import type {Tree, TreeBrowser, TreeImage, TreeSuite, TreeTestResult} from './base';
+import type {TreeImage} from '../types';
+import type {Tree, TreeBrowser, TreeSuite, TreeTestResult} from './base';
 
 export interface TreeCollectionPatch<T> {
     addedIds: string[];

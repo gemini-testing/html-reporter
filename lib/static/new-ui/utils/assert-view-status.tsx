@@ -1,4 +1,4 @@
-import {ImageEntity, ImageEntityError} from '@/static/new-ui/types/store';
+import type {TreeImage} from '@/types';
 import {Icon} from '@gravity-ui/uikit';
 import {
     FileArrowUp, FileCheck,
@@ -10,19 +10,19 @@ import {
     SquareXmark
 } from '@gravity-ui/icons';
 import {TestStatus} from '@/constants';
-import {isInvalidRefImageError, isNoRefImageError} from '@/common-utils';
+import {isAcceptedByML, isInvalidRefImageError, isNoRefImageError} from '@/common-utils';
 import React, {ReactNode} from 'react';
 
-export const getAssertViewStatusIcon = (image: ImageEntity | null, color = false): ReactNode => {
+export const getAssertViewStatusIcon = (image: TreeImage | null, color = false): ReactNode => {
     if (image === null) {
         return <Icon data={SquareExclamation} width={16} className={color ? 'icon-skip' : ''}/>;
     }
 
-    if (isNoRefImageError((image as ImageEntityError).error)) {
+    if (image.status === TestStatus.ERROR && isNoRefImageError(image.error)) {
         return <Icon data={FileLetterX} width={16} className={color ? 'icon-fail' : ''}/>;
     }
 
-    if (isInvalidRefImageError((image as ImageEntityError).error)) {
+    if (image.status === TestStatus.ERROR && isInvalidRefImageError(image.error)) {
         return <Icon data={FileExclamation} width={16} className={color ? 'icon-fail' : ''}/>;
     }
 
@@ -42,18 +42,18 @@ export const getAssertViewStatusIcon = (image: ImageEntity | null, color = false
     return <Icon data={SquareXmark} width={16}/>;
 };
 
-export const getAssertViewStatusMessage = (image: ImageEntity | null): string => {
+export const getAssertViewStatusMessage = (image: TreeImage | null): string => {
     if (image === null) {
         return 'Image is absent';
-    } else if (isNoRefImageError((image as ImageEntityError).error)) {
+    } else if (image.status === TestStatus.ERROR && isNoRefImageError(image.error)) {
         return 'Reference not found';
-    } else if (isInvalidRefImageError((image as ImageEntityError).error)) {
+    } else if (image.status === TestStatus.ERROR && isInvalidRefImageError(image.error)) {
         return 'Reference is broken';
     }
 
     switch (image.status) {
         case TestStatus.SUCCESS:
-            return 'Images match';
+            return isAcceptedByML(image) ? 'Accepted by ML' : 'Images match';
         case TestStatus.STAGED:
             return 'Image is staged';
         case TestStatus.COMMITED:

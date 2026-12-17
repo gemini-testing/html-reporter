@@ -41,6 +41,28 @@ describe('GuiResultsTreeBuilder', () => {
         });
     });
 
+    describe('"getImageDataToFindEqualDiffs" method', () => {
+        beforeEach(() => {
+            const diffClusters = [{left: 1, top: 2, right: 3, bottom: 4}];
+            const imagesInfo = [
+                {stateName: 'noise', status: SUCCESS, diffClusters, meta: {mlModel: 'default@1'}},
+                {stateName: 'digit', status: FAIL, diffClusters},
+                {stateName: 'outline', status: FAIL, diffRects: diffClusters}
+            ];
+            builder.addTestResult(mkFormattedResult_({testPath: ['s'], browserId: 'b', imagesInfo}));
+        });
+
+        it('should only compare failed images with diff clusters', () => {
+            const images = builder.getImageDataToFindEqualDiffs(['s b 0 digit', 's b 0 noise', 's b 0 outline']);
+
+            assert.deepEqual(images.map(image => image.stateName), ['digit']);
+        });
+
+        it('should keep the selection instead of falling back to the next failure', () => {
+            assert.isEmpty(builder.getImageDataToFindEqualDiffs(['s b 0 noise', 's b 0 digit']));
+        });
+    });
+
     describe('"reuseTestsTree" method', () => {
         describe('reuse browsers', () => {
             it('should not reuse browser result if browser ids are not matched', () => {

@@ -6,12 +6,15 @@ import type {TestTag} from 'testplane';
 import type {Suite, Test} from 'testplane';
 import type {Test as TestplaneTest, Config} from 'testplane';
 import type {
+    AssertViewSuccessWithDiffData,
     Attachment,
+    ComparisonDetails,
     ErrorDetails,
     ImageBase64,
     ImageFile,
     ImageInfoDiff,
     ImageInfoFull,
+    ImageInfoSuccessWithDiffData,
     ImageInfoNoRef,
     ImageInfoPageError,
     ImageInfoPageSuccess,
@@ -66,6 +69,11 @@ const extractTags = (testResult: TestplaneTest | TestplaneTestResult): TestTag[]
 
     return list;
 };
+
+const comparisonFields = ['diffClusters', 'diffRects', 'meta', 'differentPixels', 'diffRatio'] as const satisfies readonly (keyof ComparisonDetails)[];
+
+const hasDiffData = (result: object): result is AssertViewSuccessWithDiffData =>
+    'currImg' in result && 'diffImg' in result && Boolean(result.diffImg);
 
 export interface TestplaneTestResultAdapterOptions {
     attempt: number;
@@ -144,10 +152,8 @@ export class TestplaneTestResultAdapter implements ReporterTestResult {
                     actualImg: assertResult.currImg,
                     ...(diffImg ? {diffImg} : {}),
                     expectedImg: _.clone(assertResult.refImg),
-                    diffClusters: assertResult.diffClusters,
                     diffOptions: assertResult.diffOpts,
-                    differentPixels: assertResult.differentPixels,
-                    diffRatio: assertResult.diffRatio
+                    ..._.pick(assertResult, comparisonFields)
                 } satisfies ImageInfoDiff;
             } else if (isNoRefImageError(assertResult)) {
                 return {
@@ -165,6 +171,16 @@ export class TestplaneTestResultAdapter implements ReporterTestResult {
                     refImg: assertResult.refImg,
                     actualImg: assertResult.currImg
                 } satisfies ImageInfoNoRef;
+            } else if (hasDiffData(assertResult)) {
+                return {
+                    status: SUCCESS,
+                    stateName: assertResult.stateName,
+                    refImg: assertResult.refImg,
+                    expectedImg: _.clone(assertResult.refImg),
+                    actualImg: assertResult.currImg,
+                    diffImg: assertResult.diffImg,
+                    ..._.pick(assertResult, comparisonFields)
+                } satisfies ImageInfoSuccessWithDiffData;
             } else if ((assertResult as {isUpdated?: boolean}).isUpdated) {
                 return {
                     status: UPDATED,

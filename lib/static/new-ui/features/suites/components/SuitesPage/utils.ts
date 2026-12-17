@@ -6,7 +6,6 @@ import {
     BrowserEntity,
     BrowserState,
     GroupEntity,
-    ImageEntity,
     isBrowserEntity,
     isGroupEntity,
     isResultEntityError,
@@ -21,7 +20,7 @@ import {
 import {EntityType, TreeNode, TreeRoot} from '@/static/new-ui/features/suites/components/SuitesPage/types';
 import {getEntityType, getGroupId} from '@/static/new-ui/features/suites/utils';
 import {isAcceptable} from '@/static/modules/utils';
-import {BrowserItem} from '@/types';
+import {BrowserItem, TreeImage} from '@/types';
 
 export const getTitlePath = (suites: Record<string, SuiteEntity>, entity: SuiteEntity | BrowserEntity | undefined): string[] => {
     if (!entity) {
@@ -39,7 +38,7 @@ export interface EntitiesContext {
     browsers: Record<string, BrowserEntity>;
     browsersState: Record<string, BrowserState>;
     results: Record<string, ResultEntity>;
-    images: Record<string, ImageEntity>;
+    images: Record<string, TreeImage>;
     suites: Record<string, SuiteEntity>;
     groups: Record<string, GroupEntity>;
     treeViewMode: TreeViewMode;
