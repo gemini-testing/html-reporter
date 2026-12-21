@@ -156,8 +156,20 @@ const getImageData = (attachment: PlaywrightAttachment | undefined): PlaywrightI
     };
 };
 
+// Playwright 1.63 moved the locator out of the title into a separate subtitle.
+const getInputContext = ({title, subtitle}: {title: string, subtitle?: string}): Pick<TestStepCompressed, 'nameInput'> => {
+    const match = /^(Fill ")(.*)"( \w+\(.*\))?$/s.exec(title);
+    if (!match) {
+        return {};
+    }
+
+    const [, prefix, value, locator] = match;
+    return {nameInput: {start: prefix.length, end: prefix.length + value.length, selector: subtitle ?? locator}};
+};
+
 const getHistory = (steps?: PlaywrightTestResult['steps']): TestStepCompressed[] => {
     return steps?.map(step => ({
+        ...getInputContext(step),
         [TestStepKey.Name]: step.title,
         [TestStepKey.Args]: [],
         [TestStepKey.IsFailed]: Boolean(step.error),

@@ -147,8 +147,10 @@ export const collapseRepeatingGroups = (
 export const getHistory = (
     history: TestplaneTestResult['history'] | undefined,
     saveHistoryMode: Config['saveHistoryMode'] = 'all'
-): TestStepCompressed[] => (
-    collapseRepeatingGroups(
+): TestStepCompressed[] => {
+    let lastSelector: string | undefined;
+
+    return collapseRepeatingGroups(
         history?.map((step) => {
             const result: TestStepCompressed = {
                 [TestStepKey.Name]: step[TestStepKey.Name],
@@ -158,6 +160,14 @@ export const getHistory = (
                 [TestStepKey.IsFailed]: step[TestStepKey.IsFailed],
                 [TestStepKey.IsGroup]: step[TestStepKey.IsGroup]
             };
+
+            // Element lookup and input are separate commands in the same history group.
+            const name = step[TestStepKey.Name];
+            if (name === '$' || name === '$$') {
+                lastSelector = step[TestStepKey.Args][0];
+            } else if (lastSelector && (name === 'setValue' || name === 'addValue')) {
+                result.argSelectors = [lastSelector];
+            }
 
             if (
                 step[TestStepKey.Children] && (
@@ -171,5 +181,5 @@ export const getHistory = (
             return result;
         }) ?? [],
         MIN_REPEATS
-    )
-);
+    );
+};

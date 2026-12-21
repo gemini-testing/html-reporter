@@ -1,4 +1,4 @@
-import type {SecretConfigFilter} from './types';
+import {SecretConfigFilter, TestStepCompressed, TestStepKey} from './types';
 
 const NETWORK_HEADER_PREFIX = 'network-request.header.';
 const SENSITIVE_FIELDS = /token|secret|password|passwd|apikey|accesskey|privatekey/;
@@ -36,4 +36,26 @@ export const maskSecret = (value: string, path: string, filter: SecretConfigFilt
     }
 
     return path.startsWith(NETWORK_HEADER_PREFIX) ? `${value.slice(0, 5)}...` : 'XXXX';
+};
+
+export const maskHistory = (history: TestStepCompressed[], filter: SecretConfigFilter | null): TestStepCompressed[] => {
+    const maskInput = (value: string, selector?: string): string =>
+        maskSecret(value, selector ? `/history/args/${selector}` : '/history/args', filter);
+
+    return history.map(({argSelectors, nameInput, ...step}) => {
+        const {[TestStepKey.Name]: name, [TestStepKey.Args]: args, [TestStepKey.Children]: children} = step;
+        let title = name;
+
+        if (nameInput) {
+            const {start, end, selector} = nameInput;
+            title = name.slice(0, start) + maskInput(name.slice(start, end), selector) + name.slice(end);
+        }
+
+        return {
+            ...step,
+            [TestStepKey.Name]: maskSecret(title, '/history/name', filter),
+            [TestStepKey.Args]: args.map((arg, index) => maskInput(arg, argSelectors?.[index])),
+            ...(children && {[TestStepKey.Children]: maskHistory(children, filter)})
+        };
+    });
 };
