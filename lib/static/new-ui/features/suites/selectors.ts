@@ -1,6 +1,6 @@
-import {BrowserEntity, ImageEntity, ResultEntity, State} from '@/static/new-ui/types/store';
+import {BrowserEntity, ResultEntity, State} from '@/static/new-ui/types/store';
 import {BrowserFeature, TimeTravelFeature} from '@/constants';
-import {AttachmentType} from '@/types';
+import {AttachmentType, TreeImage} from '@/types';
 
 export const getCurrentBrowser = (state: State): BrowserEntity | null => {
     const browserId = state.app.suitesPage.currentBrowserId;
@@ -55,7 +55,7 @@ export const getExpandedStepsById = (state: State): Record<string, boolean> => {
     return resultId ? state.ui.suitesPage.expandedStepsByResultId[resultId] ?? {} : {};
 };
 
-export const getCurrentResultImages = (state: State): ImageEntity[] => {
+export const getCurrentResultImages = (state: State): TreeImage[] => {
     const result = getCurrentResult(state);
 
     return result?.imageIds.map(imageId => state.tree.images.byId[imageId]) ?? [];

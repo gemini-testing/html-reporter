@@ -1,9 +1,24 @@
 const {SUCCESS, FAIL, IDLE} = require('lib/constants/test-statuses');
-const {getAcceptableImagesByStateName, getAcceptableOpenedImageIds, mkGetLastImageByStateName, areAllRootSuitesIdle, getFailedTests, getFailedSuiteResults} = require('lib/static/modules/selectors/tree');
+const {getMlMatchImageIds, getAcceptableImagesByStateName, getAcceptableOpenedImageIds, mkGetLastImageByStateName, areAllRootSuitesIdle, getFailedTests, getFailedSuiteResults} = require('lib/static/modules/selectors/tree');
 const {mkSuite, mkBrowser, mkResult, mkImage, mkStateTree, mkStateView} = require('../../state-utils');
 
 describe('tree selectors', () => {
     const mkState = ({tree = mkStateTree(), view = mkStateView()} = {}) => ({tree, view});
+
+    it('should offer only ML matches from the latest attempts for bulk acceptance', () => {
+        const match = {status: SUCCESS, meta: {mlModel: 'default@1'}, diffImg: {path: 'diff.png'}, actualImg: {path: 'current.png'}};
+        const browsers = {a: {resultIds: ['retry', 'last']}, b: {resultIds: ['other']}};
+        const results = {
+            retry: {imageIds: ['old']}, last: {imageIds: ['ml', 'exact', 'diff', 'updated', 'empty', 'missing', 'other-comparator']},
+            other: {imageIds: ['also-ml']}
+        };
+        const images = {
+            'other-comparator': {...match, meta: undefined}, ml: match, old: match, 'also-ml': match, exact: {status: SUCCESS}, diff: {status: FAIL},
+            updated: {...match, status: 'updated'}, empty: {...match, actualImg: undefined}
+        };
+
+        assert.deepEqual(getMlMatchImageIds.resultFunc(browsers, results, images), ['ml', 'also-ml']);
+    });
 
     describe('"getAcceptableImagesByStateName" selector', () => {
         it('should return empty object if there are no acceptable images', () => {

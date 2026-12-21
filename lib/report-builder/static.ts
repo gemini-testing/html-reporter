@@ -150,10 +150,6 @@ export class StaticReportBuilder {
         }
     }
 
-    protected _deleteTestResultFromDb(...args: Parameters<typeof this._dbClient.delete>): void {
-        this._dbClient.delete(...args);
-    }
-
     async finalize(): Promise<void> {
         this._dbClient.close();
 

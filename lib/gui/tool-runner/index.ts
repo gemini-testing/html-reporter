@@ -4,7 +4,7 @@ import os from 'node:os';
 import {CommanderStatic} from '@gemini-testing/commander';
 import fs from 'fs-extra';
 import _ from 'lodash';
-import looksSame, {CoordBounds} from 'looks-same';
+import looksSame from 'looks-same';
 import PQueue from 'p-queue';
 import type {Response} from 'express';
 
@@ -31,13 +31,14 @@ import {ToolAdapter} from '../../adapters/tool';
 import type {GuiCliOptions, ServerArgs} from '../index';
 import type {TestBranch, TestEqualDiffsData, TestRefUpdateData} from '../../tests-tree-builder/gui';
 import type {ReporterTestResult} from '../../adapters/test-result';
-import type {Tree, TreeImage} from '../../tests-tree-builder/base';
+import type {Tree} from '../../tests-tree-builder/base';
 import {createTreePatch, snapshotTree, TreePatch, TreePatchScope} from '../../tests-tree-builder/tree-patch';
 import type {TestSpec} from '../../adapters/tool/types';
 import type {
     AssertViewResult,
+    TreeImage,
     ImageFile,
-    ImageInfoDiff, ImageInfoUpdated, ImageInfoWithState,
+    ImageInfoUpdated, ImageInfoWithState,
     ReporterConfig, TestSpecByPath, RefImageFile
 } from '../../types';
 import type {TestAdapter} from '../../adapters/test/index';
@@ -537,7 +538,7 @@ export class ToolRunner {
         const [selectedImage, ...comparedImages] = this._ensureReportBuilder().getImageDataToFindEqualDiffs(imageIds);
 
         const imagesWithEqualBrowserName = comparedImages.filter((image) => image.browserName === selectedImage.browserName);
-        const imagesWithEqualDiffSizes = filterByEqualDiffSizes(imagesWithEqualBrowserName, (selectedImage as ImageInfoDiff).diffClusters);
+        const imagesWithEqualDiffSizes = filterByEqualDiffSizes(imagesWithEqualBrowserName, selectedImage?.diffClusters);
 
         return _.isEmpty(imagesWithEqualDiffSizes) ? [] : [selectedImage].concat(imagesWithEqualDiffSizes);
     }
@@ -549,23 +550,6 @@ export class ToolRunner {
             const testAdapter = this._getTestAdapterById(test);
             const assertViewResults = this._prepareAssertViewResults(test.imagesInfo, testAdapter);
             const {sessionId, url} = test.metaInfo as {sessionId?: string; url?: string};
-
-            const latestAttempt = reportBuilder.getLatestAttempt({
-                fullName: testAdapter.fullName,
-                browserId: testAdapter.browserId
-            });
-
-            const latestResult = testAdapter.createTestResult({
-                assertViewResults,
-                status: UPDATED,
-                attempt: latestAttempt,
-                error: test.error,
-                sessionId,
-                meta: {url},
-                duration: 0
-            });
-
-            const estimatedStatus = reportBuilder.getUpdatedReferenceTestStatus(latestResult);
 
             const formattedResultWithoutAttempt = testAdapter.createTestResult({
                 assertViewResults,
@@ -580,7 +564,7 @@ export class ToolRunner {
             const formattedResult = reportBuilder.provideAttempt(formattedResultWithoutAttempt);
             const formattedResultUpdated = await reporterHelper.updateReferenceImages(formattedResult, this._reportPath, this._handleReferenceUpdate.bind(this));
 
-            await reportBuilder.addTestResult(formattedResultUpdated, {status: estimatedStatus});
+            await reportBuilder.addTestResult(formattedResultUpdated);
 
             return reportBuilder.getTestBranch(formattedResultUpdated.id);
         }));
@@ -619,18 +603,18 @@ export class ToolRunner {
                     previousExpectedPath,
                     shouldRemoveReference,
                     shouldRevertReference,
-                    newResult
+                    acceptedResult
                 } = undoResultData;
 
                 updatedImage && updatedImages.push(updatedImage);
                 removedResult && removedResultIds.push(removedResult.id);
 
                 if (shouldRemoveReference) {
-                    await reporterHelper.removeReferenceImage(newResult, stateName);
+                    await reporterHelper.removeReferenceImage(acceptedResult, stateName);
                 }
 
-                if (shouldRevertReference && removedResult) {
-                    await reporterHelper.revertReferenceImage(removedResult, newResult, stateName);
+                if (shouldRevertReference) {
+                    await reporterHelper.revertReferenceImage(acceptedResult, stateName);
                 }
 
                 if (previousExpectedPath) {
@@ -646,7 +630,7 @@ export class ToolRunner {
     }
 
     async findEqualDiffs(images: TestEqualDiffsData[]): Promise<string[]> {
-        const [selectedImage, ...comparedImages] = images as (ImageInfoDiff & {diffClusters: CoordBounds[]})[];
+        const [selectedImage, ...comparedImages] = images;
         const {tolerance, antialiasingTolerance} = this.config;
         const compareOpts = {tolerance, antialiasingTolerance, stopOnFirstFail: true, shouldCluster: false};
 
@@ -685,7 +669,7 @@ export class ToolRunner {
             return image;
         }));
 
-        return comparisons.filter(Boolean).map(image => (image as TestEqualDiffsData).id);
+        return comparisons.flatMap(image => image ? [image.id] : []);
     }
 
     async run(tests: TestSpec[] = [], runParams: RunParams = {retry: true}): Promise<boolean> {

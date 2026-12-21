@@ -3,10 +3,10 @@ import {
     GroupByMetaExpression,
     GroupByType,
     GroupEntity,
-    ImageEntity,
     ResultEntity,
     State
 } from '@/static/new-ui/types/store';
+import type {TreeImage} from '@/types';
 import {get} from 'lodash';
 import {isAssertViewError} from '@/common-utils';
 import stripAnsi from 'strip-ansi';
@@ -14,7 +14,7 @@ import {IMAGE_COMPARISON_FAILED_MESSAGE, TestStatus} from '@/constants';
 import {stringify} from '@/static/new-ui/utils';
 import {EntityType} from '@/static/new-ui/features/suites/components/SuitesPage/types';
 
-const extractErrors = (result: ResultEntity, images: ImageEntity[]): string[] => {
+const extractErrors = (result: ResultEntity, images: TreeImage[]): string[] => {
     const errors = new Set<string>();
 
     if (images.length > 0 && images.every(image => image.status === TestStatus.UPDATED)) {
@@ -27,7 +27,7 @@ const extractErrors = (result: ResultEntity, images: ImageEntity[]): string[] =>
             errors.add(imageErrorMessage);
         }
 
-        if (get(image, 'diffImg')) {
+        if (image.status === TestStatus.FAIL && image.diffImg) {
             errors.add(IMAGE_COMPARISON_FAILED_MESSAGE);
         }
     });
@@ -87,7 +87,7 @@ const groupTestsByMeta = (expr: GroupByMetaExpression, resultsById: Record<strin
     return groupsById;
 };
 
-const groupTestsByError = (resultsById: Record<string, ResultEntity>, imagesById: Record<string, ImageEntity>, errorPatterns: State['config']['errorPatterns']): Record<string, GroupEntity> => {
+const groupTestsByError = (resultsById: Record<string, ResultEntity>, imagesById: Record<string, TreeImage>, errorPatterns: State['config']['errorPatterns']): Record<string, GroupEntity> => {
     const groupsById: Record<string | symbol, GroupEntity> = {};
     const groupingKeyToId: Record<string, string> = {};
     const results = Object.values(resultsById);
@@ -137,7 +137,7 @@ const groupTestsByError = (resultsById: Record<string, ResultEntity>, imagesById
     return groupsById;
 };
 
-export const groupTests = (groupByExpressions: GroupByExpression[], resultsById: Record<string, ResultEntity>, imagesById: Record<string, ImageEntity>, errorPatterns: State['config']['errorPatterns']): Record<string, GroupEntity> => {
+export const groupTests = (groupByExpressions: GroupByExpression[], resultsById: Record<string, ResultEntity>, imagesById: Record<string, TreeImage>, errorPatterns: State['config']['errorPatterns']): Record<string, GroupEntity> => {
     const currentGroupByExpression = groupByExpressions[0];
 
     if (!currentGroupByExpression) {

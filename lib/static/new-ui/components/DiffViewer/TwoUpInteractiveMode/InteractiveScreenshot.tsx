@@ -2,6 +2,7 @@ import classNames from 'classnames';
 import React, {ReactNode, useCallback, useRef, useState, useEffect} from 'react';
 import {useViewportContext} from '../hooks/useSyncedViewport';
 import {ScreenshotDisplayData} from '../types';
+import {DiffRectOverlay} from '../../Screenshot/DiffRectHighlights';
 import {InteractiveActionsToolbar} from './InteractiveActionsToolbar';
 import {calculateZoomAtPoint} from './utils';
 import styles from './InteractiveScreenshot.module.css';
@@ -24,6 +25,8 @@ export function InteractiveScreenshot(props: InteractiveScreenshotProps): ReactN
     const previousImagePathRef = useRef(props.image.path);
     const velocityRef = useRef({x: 0, y: 0});
     const animationRef = useRef<number | null>(null);
+    const imageRef = useRef<HTMLImageElement>(null);
+    const diffRef = useRef<HTMLImageElement>(null);
     const imageWrapperRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -210,6 +213,7 @@ export function InteractiveScreenshot(props: InteractiveScreenshotProps): ReactN
                 ref={imageWrapperRef}
             >
                 <img
+                    ref={imageRef}
                     src={props.image.path}
                     alt="Screenshot"
                     className={styles.screenshot}
@@ -219,6 +223,7 @@ export function InteractiveScreenshot(props: InteractiveScreenshotProps): ReactN
                 />
                 {props.overlayImage && props.showOverlay && (
                     <img
+                        ref={diffRef}
                         src={props.overlayImage.path}
                         alt="Diff overlay"
                         className={classNames(styles.screenshot, styles.screenshotOverlay)}
@@ -227,6 +232,9 @@ export function InteractiveScreenshot(props: InteractiveScreenshotProps): ReactN
                         }}
                     />
                 )}
+                {props.showOverlay && props.overlayImage
+                    ? <DiffRectOverlay image={props.overlayImage} imageRef={diffRef} />
+                    : <DiffRectOverlay image={props.image} imageRef={imageRef} />}
             </div>
             <InteractiveActionsToolbar
                 className={styles.toolbar}

@@ -13,6 +13,8 @@ import {OnlyDiffMode} from '@/static/new-ui/components/DiffViewer/OnlyDiffMode';
 import {SideBySideToFitMode} from '@/static/new-ui/components/DiffViewer/SideBySideToFitMode';
 import {SideBySideMode} from '@/static/new-ui/components/DiffViewer/SideBySideMode';
 import {ListMode} from '@/static/new-ui/components/DiffViewer/ListMode';
+import {DiffRectsButton, DiffRectHighlights} from '@/static/new-ui/components/Screenshot/DiffRectHighlights';
+import {hasDiffRects} from '@/static/modules/utils/imageEntity';
 import './index.styl';
 import {types} from '../../modals';
 
@@ -35,6 +37,7 @@ const StateFail = ({image, diffMode: diffModeProp, isScreenshotAccepterOpened}) 
                         ))}
                     </TabList>
                 </TabProvider>
+                {hasDiffRects(image) && <DiffRectsButton/>}
             </div>
         );
     };
@@ -91,7 +94,12 @@ const StateFail = ({image, diffMode: diffModeProp, isScreenshotAccepterOpened}) 
     return (
         <Fragment>
             {!isScreenshotAccepterOpened && renderDiffModeItems()}
-            {renderImages()}
+            {hasDiffRects(image)
+                ? <DiffRectHighlights rects={image.diffRects}
+                    referenceOffsetY={image.meta?.referenceOffsetY} referencePath={image.expectedImg.path}>
+                    {renderImages()}
+                </DiffRectHighlights>
+                : renderImages()}
         </Fragment>
     );
 };
@@ -102,6 +110,8 @@ StateFail.propTypes = {
         actualImg: PropTypes.object.isRequired,
         diffImg: PropTypes.object.isRequired,
         diffClusters: PropTypes.array,
+        diffRects: PropTypes.array,
+        meta: PropTypes.shape({referenceOffsetY: PropTypes.number}),
         size: PropTypes.shape({
             width: PropTypes.number,
             height: PropTypes.number

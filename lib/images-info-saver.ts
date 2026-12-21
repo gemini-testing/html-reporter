@@ -184,15 +184,17 @@ export class ImagesInfoSaver extends EventEmitter2 {
         stateName: string | undefined,
         {workers, logger}: {workers?: RegisterWorkers<['saveDiffTo']>, logger: debug.Debugger}
     ): Promise<ImageFile | undefined> {
-        const shouldSaveDiff = imagesInfo.status === TestStatus.FAIL &&
-            (imagesInfo.diffImg || (imagesInfo.actualImg && imagesInfo.expectedImg));
-        if (!shouldSaveDiff) {
+        if (imagesInfo.status !== TestStatus.FAIL && !('diffImg' in imagesInfo)) {
             return;
         }
+
         let {diffImg} = imagesInfo;
         const reportDiffPath = getDiffPath(testResult, stateName);
 
         if (!diffImg) {
+            if (imagesInfo.status !== TestStatus.FAIL || !imagesInfo.actualImg || !imagesInfo.expectedImg) {
+                return;
+            }
             if (!workers) {
                 throw new Error('Couldn\'t generate diff image, because workers were not passed.\n' +
                     util.format('Test result: %o\n', testResult) +

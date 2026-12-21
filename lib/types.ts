@@ -79,31 +79,43 @@ export interface TestError {
     screenshot?: ImageBase64 | ImageFile
 }
 
-export interface ImageInfoDiff {
+export interface ComparisonMeta {
+    mlModel?: string;
+    /** Vertical offset of the highlighted regions on the reference image, in pixels. */
+    referenceOffsetY?: number;
+}
+
+export interface ComparisonDetails {
+    /** Locations for the clickable diff bubbles. */
+    diffClusters?: CoordBounds[];
+    /** Inclusive pixel bounds on the actual image, used for persistent outlines. */
+    diffRects?: CoordBounds[];
+    meta?: ComparisonMeta;
+    differentPixels?: number;
+    diffRatio?: number;
+}
+
+export interface ImageInfoDiff extends ComparisonDetails {
     status: TestStatus.FAIL;
     stateName: string;
     /**
      * @note Ref image is absent in pwt test results
      */
     refImg?: RefImageFile;
-    diffClusters?: CoordBounds[];
     expectedImg: ImageFile;
     actualImg: ImageFile;
     diffImg?: ImageFile | ImageBuffer;
     diffOptions: DiffOptions;
-    /**
-     * @note defined if hermione >= 8.2.0
-     */
-    differentPixels?: number;
-    /**
-     * @note defined if hermione >= 8.2.0
-     */
-    diffRatio?: number;
 }
 
 interface AssertViewSuccess {
     stateName: string;
     refImg: RefImageFile;
+}
+
+export interface AssertViewSuccessWithDiffData extends AssertViewSuccess, ComparisonDetails {
+    currImg: ImageFile;
+    diffImg: ImageFile;
 }
 
 export interface ImageInfoSuccess {
@@ -116,6 +128,11 @@ export interface ImageInfoSuccess {
     diffClusters?: CoordBounds[];
     expectedImg: ImageFile;
     actualImg?: ImageFile;
+}
+
+export interface ImageInfoSuccessWithDiffData extends ImageInfoSuccess, ComparisonDetails {
+    actualImg: ImageFile;
+    diffImg: ImageFile;
 }
 
 export interface ImageInfoPageSuccess {
@@ -147,17 +164,92 @@ export interface ImageInfoUpdated {
     expectedImg: ImageFile;
 }
 
-export type ImageInfoWithState = ImageInfoDiff | ImageInfoSuccess | ImageInfoNoRef | ImageInfoUpdated;
+export type ImageInfoWithState = ImageInfoDiff | ImageInfoSuccess | ImageInfoSuccessWithDiffData | ImageInfoNoRef | ImageInfoUpdated;
 
 export type ImageInfoFull = ImageInfoWithState | ImageInfoPageSuccess | ImageInfoPageError;
 
 export type ImageInfo =
     | Omit<ImageInfoDiff, 'status' | 'stateName'>
     | Omit<ImageInfoSuccess, 'status' | 'stateName'>
+    | Omit<ImageInfoSuccessWithDiffData, 'status' | 'stateName'>
     | Omit<ImageInfoNoRef, 'status' | 'stateName'>
     | Omit<ImageInfoPageSuccess, 'status' | 'stateName'>;
 
-export type AssertViewResult = (AssertViewSuccess | ImageDiffError | NoRefImageError) & {isUpdated?: boolean};
+export type AssertViewResult = (AssertViewSuccess | AssertViewSuccessWithDiffData | ImageDiffError | NoRefImageError) & {isUpdated?: boolean};
+
+// Types used when building tests trees, built by our server and used on frontend side
+interface TreeImageCommon {
+    id: string;
+    /** @note Corresponding ResultEntity id */
+    parentId: string;
+}
+
+export interface TreeImageSuccess extends TreeImageCommon {
+    status: TestStatus.SUCCESS;
+    stateName: string;
+    expectedImg: ImageFile;
+    refImg?: RefImageFile;
+}
+
+export interface TreeImageSuccessWithDiffData extends TreeImageSuccess, ComparisonDetails {
+    actualImg: ImageFile;
+    diffImg: ImageFile;
+}
+
+export interface TreeImageUpdated extends TreeImageCommon {
+    status: TestStatus.UPDATED;
+    stateName: string;
+    expectedImg: ImageFile;
+    refImg: RefImageFile;
+}
+
+export interface TreeImageStaged extends TreeImageCommon {
+    status: TestStatus.STAGED;
+    stateName: string;
+    actualImg: ImageFile;
+    refImg: RefImageFile;
+}
+
+export interface TreeImageCommitted extends TreeImageCommon {
+    status: TestStatus.COMMITED;
+    stateName: string;
+    actualImg: ImageFile;
+    refImg: RefImageFile;
+}
+
+export interface TreeImageError extends TreeImageCommon {
+    status: TestStatus.ERROR;
+    stateName?: string;
+    actualImg: ImageFile;
+    error?: TestError;
+    refImg?: RefImageFile;
+}
+
+export interface TreeImageDiff extends TreeImageCommon, ComparisonDetails {
+    status: TestStatus.FAIL;
+    stateName: string;
+    diffImg: ImageFile;
+    actualImg: ImageFile;
+    expectedImg: ImageFile;
+    /** @note Ref image is absent in pwt test results */
+    refImg?: RefImageFile;
+}
+
+export interface TreeImagePageSuccess extends TreeImageCommon {
+    stateName?: never;
+    status: TestStatus.SUCCESS;
+    actualImg: ImageFile;
+}
+
+export type TreeImage =
+    | TreeImageSuccess
+    | TreeImageSuccessWithDiffData
+    | TreeImagePageSuccess
+    | TreeImageDiff
+    | TreeImageError
+    | TreeImageUpdated
+    | TreeImageStaged
+    | TreeImageCommitted;
 
 export interface TestSpecByPath {
     testPath: string[];

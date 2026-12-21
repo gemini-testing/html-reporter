@@ -1376,6 +1376,7 @@ describe('lib/static/modules/reducers/tree', () => {
     });
 
     describe(`${actionNames.COMMIT_REVERTED_IMAGES_TO_TREE} action`, () => {
+        const app = mkStatePageFilters({filteredBrowsers: [{id: 'yabro', versions: []}]});
         const mkTree_ = () => mkStateTree({
             suitesById: mkSuite({id: 's', status: SUCCESS, browserIds: ['b']}),
             browsersById: mkBrowser({id: 'b', name: 'yabro', parentId: 's', resultIds: ['r1']}),
@@ -1396,7 +1397,7 @@ describe('lib/static/modules/reducers/tree', () => {
             const view = mkStateView();
             const updatedImage = {id: 'i1', parentId: 'r1', status: FAIL};
 
-            const {tree: newTree} = reducer({tree, view}, {
+            const {tree: newTree} = reducer({tree, view, app}, {
                 type: actionNames.COMMIT_REVERTED_IMAGES_TO_TREE,
                 payload: {updatedImages: [updatedImage]}
             });
@@ -1404,12 +1405,29 @@ describe('lib/static/modules/reducers/tree', () => {
             assert.equal(newTree.images.byId['i1'].status, FAIL);
         });
 
+        it('keeps the suite passing when undo restores an ML match alongside an accepted reference', () => {
+            const tree = mkTree_();
+            tree.results.byId.r1.imageIds.push('i2');
+            tree.images.byId.i2.parentId = 'r1';
+            const image = {id: 'i1', parentId: 'r1', stateName: 'banner', status: SUCCESS, meta: {mlModel: 'default@1'}};
+
+            const {tree: next} = reducer({tree, view: mkStateView(), app}, {
+                type: actionNames.COMMIT_REVERTED_IMAGES_TO_TREE,
+                payload: {updatedImages: [image]}
+            });
+
+            assert.equal(next.results.byId.r1.status, SUCCESS);
+            assert.isTrue(next.results.byId.r1.metaInfo.acceptedByML);
+            assert.equal(next.suites.byId.s.status, SUCCESS);
+            assert.equal(next.images.byId.i2.status, UPDATED);
+        });
+
         it('should expand updated image', () => {
             const tree = mkTree_();
             const view = mkStateView();
             const updatedImage = {id: 'i1', parentId: 'r1', status: FAIL};
 
-            const {tree: newTree} = reducer({tree, view}, {
+            const {tree: newTree} = reducer({tree, view, app}, {
                 type: actionNames.COMMIT_REVERTED_IMAGES_TO_TREE,
                 payload: {updatedImages: [updatedImage]}
             });
@@ -1421,7 +1439,7 @@ describe('lib/static/modules/reducers/tree', () => {
             const tree = mkTree_();
             const view = mkStateView();
 
-            const {tree: newTree} = reducer({tree, view}, {
+            const {tree: newTree} = reducer({tree, view, app}, {
                 type: actionNames.COMMIT_REVERTED_IMAGES_TO_TREE,
                 payload: {removedResults: ['r2']}
             });
@@ -1442,7 +1460,7 @@ describe('lib/static/modules/reducers/tree', () => {
             const view = mkStateView();
             const updatedImage = {id: 'i1', parentId: 'r1', status: FAIL};
 
-            const {tree: newTree} = reducer({tree, view}, {
+            const {tree: newTree} = reducer({tree, view, app}, {
                 type: actionNames.COMMIT_REVERTED_IMAGES_TO_TREE,
                 payload: {updatedImages: [updatedImage]}
             });
@@ -1945,6 +1963,24 @@ describe('lib/static/modules/reducers/tree', () => {
         });
 
         describe(`${actionNames.STATIC_ACCEPTER_UNSTAGE_SCREENSHOT} action`, () => {
+            it('should restore an ML match to success without marking its passing test as failed', () => {
+                const image = state.tree.images.byId.i3;
+                image.status = SUCCESS;
+                image.meta = {mlModel: 'default@1'};
+                state.staticImageAccepter.acceptableImages.i3.originalStatus = SUCCESS;
+                state.tree.results.byId.r2.status = SUCCESS;
+                delete state.tree.results.byId.r2.error;
+                state.tree.suites.byId.s2.status = SUCCESS;
+
+                const staged = reducer(state, {type: actionNames.STATIC_ACCEPTER_STAGE_SCREENSHOT, payload: ['i3']});
+                const undone = reducer(staged, {type: actionNames.STATIC_ACCEPTER_UNSTAGE_SCREENSHOT, payload: ['i3']});
+
+                assert.equal(staged.tree.images.byId.i3.status, STAGED);
+                assert.equal(undone.tree.images.byId.i3.status, SUCCESS);
+                assert.equal(undone.tree.results.byId.r2.status, SUCCESS);
+                assert.equal(undone.tree.suites.byId.s2.status, SUCCESS);
+            });
+
             it('should return original image status', () => {
                 const newState = reducer(state, {type: actionNames.STATIC_ACCEPTER_STAGE_SCREENSHOT, payload: ['i1']});
 

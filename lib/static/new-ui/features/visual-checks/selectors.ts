@@ -2,7 +2,8 @@ import {createSelector} from 'reselect';
 
 import {getBrowsers, getImages, getResults} from '@/static/new-ui/store/selectors';
 import {Page, TestStatus} from '@/constants';
-import {BrowserEntity, ImageEntity, State} from '@/static/new-ui/types/store';
+import {BrowserEntity, State} from '@/static/new-ui/types/store';
+import type {TreeImage} from '@/types';
 
 /** @note NamedImageEntity describes visual assertion, not bound to specific attempt */
 export interface NamedImageEntity {
@@ -17,7 +18,7 @@ export interface NamedImageEntity {
 }
 
 type NamedImageGroup = Omit<NamedImageEntity, 'imageIds' | 'status'> & {
-    images: (ImageEntity & {timestamp: number})[]
+    images: (TreeImage & {timestamp: number})[]
 };
 
 export const getNamedImages = createSelector(
@@ -129,7 +130,7 @@ export const getCurrentNamedImage = (state: State): NamedImageEntity | null => {
     return namedImages[currentNamedImageId];
 };
 
-export const getCurrentImage = (state: State): ImageEntity | null => {
+export const getCurrentImage = (state: State): TreeImage | null => {
     const currentNamedImage = getCurrentNamedImage(state);
     if (!currentNamedImage) {
         return null;
@@ -149,8 +150,8 @@ export const getCurrentImage = (state: State): ImageEntity | null => {
     return getImages(state)[currentImageId];
 };
 
-export const getImagesByNamedImageIds = (state: State, names: string[]): ImageEntity[] => {
-    const results: ImageEntity[] = [];
+export const getImagesByNamedImageIds = (state: State, names: string[]): TreeImage[] => {
+    const results: TreeImage[] = [];
 
     const images = getImages(state);
     const namedImages = getNamedImages(state);

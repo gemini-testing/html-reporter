@@ -28,6 +28,10 @@
     container-type: inline-size;
     flex-grow: 1;
 
+    &:not(:only-child) {
+        flex: 0 1 325px;
+    }
+
     .go-to-visual {
         flex-shrink: 1;
         overflow: hidden;

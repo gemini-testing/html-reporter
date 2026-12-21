@@ -77,11 +77,10 @@ export const updateReferenceImages = async (testResult: ReporterTestResult, repo
     return copyAndUpdate(testResult, {imagesInfo: newImagesInfo});
 };
 
-export const revertReferenceImage = async (removedResult: ReporterTestResult, newResult: ReporterTestResult, stateName: string): Promise<void> => {
-    const referenceId = removedResult.id;
-    const referenceHash = mkReferenceHash(referenceId, stateName);
+export const revertReferenceImage = async (acceptedResult: ReporterTestResult, stateName: string): Promise<void> => {
+    const referenceHash = mkReferenceHash(acceptedResult.id, stateName);
     const oldReferencePath = path.resolve(os.tmpdir(), referenceHash);
-    const referencePath = getImagesInfoByStateName(newResult.imagesInfo, stateName)?.refImg?.path;
+    const referencePath = getImagesInfoByStateName(acceptedResult.imagesInfo, stateName)?.refImg?.path;
 
     if (!referencePath) {
         return;

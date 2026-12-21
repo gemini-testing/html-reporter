@@ -1,4 +1,4 @@
-import {Hotkey, Icon, Popover} from '@gravity-ui/uikit';
+import {DropdownMenu, Hotkey, Icon, Popover} from '@gravity-ui/uikit';
 import classNames from 'classnames';
 import {
     ArrowsRotateRight,
@@ -7,9 +7,8 @@ import {
     ChevronsCollapseVertical,
     ChevronsExpandVertical,
     CircleInfo,
+    EllipsisVertical,
     GearPlay,
-    Hierarchy,
-    ListUl,
     Play,
     Stop,
     Square,
@@ -32,13 +31,15 @@ import {
     thunkRunTests,
     thunkStopTests
 } from '@/static/modules/actions';
-import {ImageEntity, TreeViewMode} from '@/static/new-ui/types/store';
+import {TreeViewMode} from '@/static/new-ui/types/store';
+import type {TreeImage} from '@/types';
 import {CHECKED, INDETERMINATE} from '@/constants/checked-statuses';
 import {IconButton} from '@/static/new-ui/components/IconButton';
 import {DiffModeSelector} from '@/static/new-ui/components/DiffModeSelector';
 
 import {
     getCheckedTests,
+    getMlMatchImageIds,
     getSelectedImages,
     getVisibleBrowserIds,
     getVisibleImages
@@ -114,8 +115,10 @@ export function TreeActionsToolbar({onHighlightCurrentTest, className}: TreeActi
     const isStaticImageAccepterEnabled = useSelector(getIsStaticImageAccepterEnabled);
     const isGuiMode = useSelector(getIsGui);
     const areCheckboxesNeeded = useSelector(getAreCheckboxesNeeded);
-    const visibleImages: ImageEntity[] = useSelector(getVisibleImages);
-    const selectedImages: ImageEntity[] = useSelector(getSelectedImages);
+    const visibleImages: TreeImage[] = useSelector(getVisibleImages);
+    const mlMatchImageIds: string[] = useSelector(getMlMatchImageIds);
+    const isProcessing = useSelector(state => state.processing);
+    const selectedImages: TreeImage[] = useSelector(getSelectedImages);
     const activeImages = isSelectedAtLeastOne ? selectedImages : visibleImages;
 
     const treeViewMode = useSelector(state => state.ui.suitesPage.treeViewMode);
@@ -182,19 +185,19 @@ export function TreeActionsToolbar({onHighlightCurrentTest, className}: TreeActi
         }
     };
 
-    const handleAccept = useCallback((): void => {
-        const acceptableImageIds = activeImages
-            .filter(image => isAcceptable(image))
-            .map(image => image.id);
-        analytics?.trackFeatureUsage({featureName: `${ANALYTICS_PREFIX} accept screenshots`});
-        analytics?.trackScreenshotsAccept({acceptedImagesCount: acceptableImageIds.length});
-
+    const acceptImages = useCallback((imageIds: string[]): void => {
+        analytics?.trackScreenshotsAccept({acceptedImagesCount: imageIds.length});
         if (isStaticImageAccepterEnabled) {
-            dispatch(staticAccepterStageScreenshot(acceptableImageIds));
+            dispatch(staticAccepterStageScreenshot(imageIds));
         } else {
-            dispatch(thunkAcceptImages({imageIds: acceptableImageIds}));
+            dispatch(thunkAcceptImages({imageIds}));
         }
-    }, [activeImages, analytics, isStaticImageAccepterEnabled, dispatch]);
+    }, [analytics, isStaticImageAccepterEnabled, dispatch]);
+
+    const handleAccept = useCallback((): void => {
+        analytics?.trackFeatureUsage({featureName: `${ANALYTICS_PREFIX} accept screenshots`});
+        acceptImages(activeImages.filter(image => isAcceptable(image)).map(image => image.id));
+    }, [activeImages, analytics, acceptImages]);
 
     const handleToggleTreeView = (): void => {
         const newTreeViewMode = treeViewMode === TreeViewMode.Tree ? TreeViewMode.List : TreeViewMode.Tree;
@@ -275,20 +278,30 @@ export function TreeActionsToolbar({onHighlightCurrentTest, className}: TreeActi
                     <IconButton className={styles.iconButton} icon={<Icon data={Check} />} text="Accept" tooltip={<>Accept {selectedOrVisible} screenshots ⋅ <Hotkey value="shift+a" view="light" /></>} view={'flat'} onClick={handleAccept} disabled={areActionsDisabled || !isAtLeastOneAcceptable}></IconButton>
             )}
             {(isRunTestsAvailable || isEditScreensAvailable) && <div className={styles.buttonsDivider}></div>}
-            <IconButton
-                className={styles.iconButton}
-                icon={<Icon data={treeViewMode === TreeViewMode.Tree ? ListUl : Hierarchy} height={14}/>}
-                tooltip={treeViewMode === TreeViewMode.Tree ? 'Switch to list view' : 'Switch to tree view'}
-                text={treeViewMode === TreeViewMode.Tree ? 'List' : 'Tree'}
-                view={'flat'}
-                onClick={handleToggleTreeView}
-                disabled={!isInitialized} />
             <IconButton className={styles.iconButton} icon={<Icon data={SquareDashed} height={14}/>} tooltip={'Focus on active test'} text={'Focus'} view={'flat'} onClick={onHighlightCurrentTest} disabled={!isFocusAvailable}/>
             {isExpand ? (
                 <IconButton className={styles.iconButton} icon={<Icon data={ChevronsExpandVertical} height={14}/>} tooltip={'Expand all'} text={'Expand'} view={'flat'} onClick={handleExpandAll} disabled={!isInitialized}/>
             ) : (
                 <IconButton className={styles.iconButton} icon={<Icon data={ChevronsCollapseVertical} height={14}/>} tooltip={'Collapse all'} text={'Collapse'} view={'flat'} onClick={handleCollapseAll} disabled={!isInitialized}/>
             )}
+            <DropdownMenu
+                icon={<Icon data={EllipsisVertical} height={16}/>}
+                popupProps={{className: styles.actionsPopup}}
+                defaultSwitcherProps={{view: 'flat', 'aria-label': 'More tree actions', title: 'More tree actions', qa: 'tree-more-actions'}}
+                items={[
+                    {
+                        text: `Accept all ML-suppressed diffs (${mlMatchImageIds.length})`,
+                        action: () => acceptImages(mlMatchImageIds),
+                        hidden: !isEditScreensAvailable,
+                        disabled: areActionsDisabled || isProcessing || isRefreshTestsLoading || !mlMatchImageIds.length
+                    },
+                    {
+                        text: treeViewMode === TreeViewMode.Tree ? 'Switch to list view' : 'Switch to tree view',
+                        action: handleToggleTreeView,
+                        disabled: !isInitialized
+                    }
+                ]}
+            />
             {areCheckboxesNeeded && <IconButton
                 icon={<Icon data={isIndeterminate ? SquareMinus : (isSelectedAll ? SquareCheck : Square)}/>}
                 tooltip={isSelectedAtLeastOne ? 'Deselect all' : 'Select all'}

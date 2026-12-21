@@ -12,13 +12,15 @@ import {TestStatus} from '@/constants';
 import reducer from '@/static/modules/reducers';
 import localStorage from '@/static/modules/middlewares/local-storage';
 import {
-    BrowserEntity, GroupEntity, ImageEntity,
-    ImageEntityFail, ImageEntitySuccess, ResultEntity,
+    BrowserEntity,
+    GroupEntity,
+    ResultEntity,
     State,
     SuiteEntity,
     SuiteEntityLeaf,
     TreeEntity
 } from '@/static/new-ui/types/store';
+import type {TreeImage, TreeImageDiff, TreeImageSuccess} from '@/types';
 import {UNCHECKED} from '@/constants/checked-statuses';
 import {EntityType, TreeViewItemData} from '@/static/new-ui/features/suites/components/SuitesPage/types';
 import {getShortMD5} from '@/common-utils';
@@ -73,16 +75,16 @@ export const mkResultEntity = (name: string, overrides?: Partial<ResultEntity>):
     duration: 123
 } satisfies ResultEntity, overrides));
 
-export const mkImageEntitySuccess = (name: string, overrides?: Partial<ImageEntitySuccess>): ImageEntitySuccess => (_.merge({
+export const mkImageEntitySuccess = (name: string, overrides?: Partial<TreeImageSuccess>): TreeImageSuccess => (_.merge({
     id: name,
     parentId: '',
     status: TestStatus.SUCCESS,
     stateName: name,
     expectedImg: {path: `${name}-expected`, size: {width: 0, height: 0}},
     refImg: {path: `${name}-ref`, size: {width: 0, height: 0}}
-} satisfies ImageEntitySuccess, overrides));
+} satisfies TreeImageSuccess, overrides));
 
-export const mkImageEntityFail = (name: string, overrides?: Partial<ImageEntityFail>): ImageEntityFail => (_.merge({
+export const mkImageEntityFail = (name: string, overrides?: Partial<TreeImageDiff>): TreeImageDiff => (_.merge({
     id: name,
     parentId: '',
     status: TestStatus.FAIL,
@@ -94,7 +96,7 @@ export const mkImageEntityFail = (name: string, overrides?: Partial<ImageEntityF
     actualImg: {path: `${name}-actual`, size: {width: 0, height: 0}},
     differentPixels: 0,
     diffRatio: 0
-} satisfies ImageEntityFail, overrides));
+} satisfies TreeImageDiff, overrides));
 
 export const mkTreeNodeData = (name: string, overrides?: Partial<TreeViewItemData>): TreeViewItemData => _.merge({
     id: name,
@@ -183,7 +185,7 @@ export const addResultToTree = ({tree, result}: AddResultToTreeData): void => {
 
 interface AddImageToTreeData {
     tree: TreeEntity;
-    image: ImageEntity;
+    image: TreeImage;
 }
 
 export const addImageToTree = ({tree, image}: AddImageToTreeData): void => {
