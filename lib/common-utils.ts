@@ -189,12 +189,14 @@ export const hasDiff = (assertViewResults: {name?: string}[]): boolean => {
 export const determineStatus = (testResult: Pick<ReporterTestResult, 'status' | 'error'> & {
     imagesInfo: (ImageInfoFull | TreeImage)[];
 }): TestStatus => {
-    if (
-        !hasFailedImages(testResult.imagesInfo) &&
-        !isSkippedStatus(testResult.status) &&
-        (!testResult.error || !hasUnrelatedToScreenshotsErrors(testResult.error))
-    ) {
-        return SUCCESS;
+    if (!isSkippedStatus(testResult.status) && (!testResult.error || isImageError(testResult.error))) {
+        // A saved comparison can have a fail status without a nested ImageDiffError.
+        if (testResult.imagesInfo?.some(image => isFailStatus(image.status))) {
+            return FAIL;
+        }
+        if (!hasFailedImages(testResult.imagesInfo)) {
+            return SUCCESS;
+        }
     }
 
     const imageErrors = (testResult.imagesInfo ?? []).map(image => 'error' in image ? image.error ?? {} : {});

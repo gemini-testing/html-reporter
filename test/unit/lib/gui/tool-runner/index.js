@@ -311,45 +311,6 @@ describe('lib/gui/tool-runner/index', () => {
                 state: 'plain2'
             });
         });
-
-        it('should determine status based on the latest result', async () => {
-            const testRefUpdateData = [{
-                id: 'some-id',
-                fullTitle: () => 'some-title',
-                clone: () => testRefUpdateData[0],
-                browserId: 'yabro',
-                suite: {path: ['suite1']},
-                state: {},
-                metaInfo: {},
-                imagesInfo: [{
-                    status: UPDATED,
-                    stateName: 'plain1',
-                    actualImg: {
-                        size: {height: 100, width: 200}
-                    }
-                }]
-            }];
-
-            const getScreenshotPath = sandbox.stub().returns('/ref/path1');
-            const config = mkConfigAdapter_(stubConfig({
-                browsers: {yabro: {getScreenshotPath}}
-            }));
-
-            const testCollection = {tests: [mkTestAdapter_(testRefUpdateData[0])]};
-            const toolAdapter = stubToolAdapter({config, testCollection});
-
-            reportBuilder.getLatestAttempt.withArgs({fullName: 'some-title', browserId: 'yabro'}).returns(100500);
-            reportBuilder.getUpdatedReferenceTestStatus.withArgs(sinon.match({attempt: 100500})).returns(TestStatus.UPDATED);
-
-            const gui = initGuiReporter({toolAdapter});
-            await gui.initialize();
-
-            reportBuilder.addTestResult.reset();
-
-            await gui.updateReferenceImage(testRefUpdateData);
-
-            assert.calledOnceWith(reportBuilder.addTestResult, sinon.match.any, {status: TestStatus.UPDATED});
-        });
     });
 
     describe('undoAcceptImages', () => {
@@ -357,7 +318,7 @@ describe('lib/gui/tool-runner/index', () => {
             reportBuilder.undoAcceptImage.withArgs(sinon.match({
                 fullName: 'some-title'
             }), 'plain').returns({
-                newResult: {fullName: 'some-title'},
+                acceptedResult: {fullName: 'some-title'},
                 ...stubResult
             });
             const tests = [{
@@ -403,16 +364,16 @@ describe('lib/gui/tool-runner/index', () => {
             assert.calledOnceWith(reporterHelpers.removeReferenceImage, sinon.match({fullName: 'some-title'}), 'plain');
         });
 
-        it('should revert reference, if ReportBuilder.undoAcceptImages resolved "shouldRevertReference"', async () => {
+        it('should revert a single reference while the other accepted image keeps the result', async () => {
             sandbox.stub(reporterHelpers, 'revertReferenceImage');
             const stateName = 'plain';
             const {gui, tests} = await mkUndoTestData_({
-                shouldRevertReference: true, removedResult: 'some-result'
+                shouldRevertReference: true, updatedImage: {id: 'image'}
             }, {stateName});
 
             await gui.undoAcceptImages(tests);
 
-            assert.calledOnceWith(reporterHelpers.revertReferenceImage, 'some-result', sinon.match({fullName: 'some-title'}), 'plain');
+            assert.calledOnceWith(reporterHelpers.revertReferenceImage, sinon.match({fullName: 'some-title'}), 'plain');
         });
 
         it('should update expected path', async () => {

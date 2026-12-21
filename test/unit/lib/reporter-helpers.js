@@ -105,7 +105,7 @@ describe('lib/reporter-helpers', () => {
     it('should restore a reference image from the OS temporary directory', async () => {
         utils.getImagesInfoByStateName.returns({refImg: {path: '/ref/path/plain.png'}});
 
-        await reporterHelpers.revertReferenceImage({id: 'test-id'}, {imagesInfo: []}, 'plain');
+        await reporterHelpers.revertReferenceImage({id: 'test-id', imagesInfo: []}, 'plain');
 
         assert.calledOnceWith(
             utils.copyFileAsync,

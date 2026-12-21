@@ -1,8 +1,8 @@
 import _ from 'lodash';
 import path from 'node:path';
 import {BaseTestsTreeBuilder, Tree, TreeTestResult, TreeSuite} from './base';
-import {TestStatus, UPDATED} from '../constants';
-import {isUpdatedStatus} from '../common-utils';
+import {TestStatus, UPDATED, SUCCESS} from '../constants';
+import {determineStatus, isAcceptedByML, isUpdatedStatus} from '../common-utils';
 import {ImageFile, TreeImage, TreeImageDiff} from '../types';
 import type {ReporterTestResult} from '../adapters/test-result';
 import type {TreePatchScope} from './tree-patch';
@@ -47,6 +47,7 @@ export interface GuiTestsTreeBuilderState {
 interface TestUndoRefUpdateData {
     imageId: string;
     status: TestStatus;
+    resultStatus: TestStatus;
     timestamp: number;
     previousImage: TreeImage | null;
     previousImageId: string | null;
@@ -401,6 +402,7 @@ export class GuiTestsTreeBuilder extends BaseTestsTreeBuilder {
         return {
             imageId,
             status: image.status,
+            resultStatus: result.status,
             timestamp: result.timestamp,
             previousImage,
             previousImageId,
@@ -422,6 +424,15 @@ export class GuiTestsTreeBuilder extends BaseTestsTreeBuilder {
         } as TreeImage;
 
         this._tree.images.byId[imageId] = updatedImage;
+
+        const result = this._tree.results.byId[currentImage.parentId];
+        const imagesInfo = this.getImagesInfo(result.id);
+        const status = determineStatus({status: result.status, error: result.error, imagesInfo});
+        result.status = status === SUCCESS ? UPDATED : status;
+        if (imagesInfo.some(isAcceptedByML)) {
+            result.metaInfo.acceptedByML = true;
+        }
+        this._setStatusForBranch(result.suitePath);
 
         return updatedImage;
     }

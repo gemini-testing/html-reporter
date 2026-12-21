@@ -151,10 +151,10 @@ describe('GuiReportBuilder', () => {
 
         it('should load images info from previous attempt', async () => {
             const reportBuilder = await mkGuiReportBuilder_();
-            GuiTestsTreeBuilder.prototype.getImagesInfo.returns([
+            GuiTestsTreeBuilder.prototype.getTestBranch.returns({result: {status: FAIL}, images: [
                 {stateName: 'state-1', status: SUCCESS},
                 {stateName: 'state-2', status: ERROR}
-            ]);
+            ]});
 
             copyAndUpdate.callsFake(_.assign);
             const enrichedResult = await reportBuilder.addTestResult(stubTest_({
@@ -168,22 +168,41 @@ describe('GuiReportBuilder', () => {
             ]);
         });
 
-        it('should load images info from previous attempt, while being overrided with fail status', async () => {
+        it('keeps an unrelated error after accepting the last screenshot', async () => {
             const reportBuilder = await mkGuiReportBuilder_();
-            GuiTestsTreeBuilder.prototype.getImagesInfo.returns([
-                {stateName: 'state-1', status: ERROR},
+            const error = {name: 'Error', message: 'unrelated error'};
+            GuiTestsTreeBuilder.prototype.getTestBranch.returns({
+                result: {status: ERROR, error},
+                images: [{stateName: 'banner', status: FAIL}]
+            });
+
+            copyAndUpdate.callsFake(_.assign);
+            const result = await reportBuilder.addTestResult(stubTest_({
+                status: UPDATED, error, imagesInfo: [{stateName: 'banner', status: UPDATED}]
+            }));
+
+            assert.equal(result.status, ERROR);
+        });
+
+        it('should persist the same merged images and failure status as the tree', async () => {
+            const reportBuilder = await mkGuiReportBuilder_();
+            GuiTestsTreeBuilder.prototype.getTestBranch.returns({result: {status: FAIL}, images: [
+                {stateName: 'state-1', status: FAIL},
                 {stateName: 'state-2', status: ERROR}
-            ]);
+            ]});
 
             copyAndUpdate.callsFake(_.assign);
             const enrichedResult = await reportBuilder.addTestResult(stubTest_({
                 status: UPDATED,
                 imagesInfo: [{stateName: 'state-2', status: UPDATED}]
-            }), {status: FAIL});
+            }));
 
             assert.equal(enrichedResult.status, FAIL);
+            const stored = dbClient.query();
+            assert.equal(stored.status, FAIL);
+            assert.deepEqual(JSON.parse(stored.imagesInfo), enrichedResult.imagesInfo);
             assert.deepEqual(enrichedResult.imagesInfo, [
-                {stateName: 'state-1', status: ERROR},
+                {stateName: 'state-1', status: FAIL},
                 {stateName: 'state-2', status: UPDATED}
             ]);
         });
@@ -306,6 +325,7 @@ describe('GuiReportBuilder', () => {
             const res = _.defaults(result, {
                 imageId: 'imageId',
                 status: UPDATED,
+                resultStatus: UPDATED,
                 timestamp: 100500,
                 shouldRemoveResult: false,
                 previousImage: {
@@ -330,6 +350,8 @@ describe('GuiReportBuilder', () => {
             reportBuilder = await mkGuiReportBuilder_();
 
             sandbox.stub(SqliteClient.prototype, 'delete');
+            sandbox.stub(SqliteClient.prototype, 'updateLastTestResult');
+            GuiTestsTreeBuilder.prototype.getTestBranch.returns({result: {status: UPDATED, metaInfo: {}}, images: []});
         });
 
         describe('if image status is not "updated"', () => {
@@ -424,7 +446,7 @@ describe('GuiReportBuilder', () => {
                 testPath: ['s', 'p'],
                 browserId: 'bro-name'
             });
-            stubResultData_({status: UPDATED, timestamp: 100500}, {resultId, stateName});
+            stubResultData_({status: UPDATED, resultStatus: FAIL, timestamp: 100500, shouldRemoveResult: true}, {resultId, stateName});
 
             await reportBuilder.undoAcceptImage(formattedResult, stateName);
 
@@ -433,9 +455,8 @@ describe('GuiReportBuilder', () => {
                 sinon.match.any,
                 '["s","p"]',
                 'bro-name',
-                UPDATED,
-                '100500',
-                'plain'
+                FAIL,
+                '100500'
             );
         });
 
@@ -459,30 +480,6 @@ describe('GuiReportBuilder', () => {
             const {shouldRemoveReference} = await reportBuilder.undoAcceptImage(formattedResult, stateName);
 
             assert.isFalse(shouldRemoveReference);
-        });
-    });
-
-    describe('"getUpdatedReferenceTestStatus"', () => {
-        it('should return estimated by determineStatus status', async () => {
-            const reportBuilder = await mkGuiReportBuilder_();
-            const testResult = {id: 'result-id', imagesInfo: [{stateName: 'foo'}]};
-            const testBranch = {result: {status: 'fail', error: 'some-error'}, images: [{stateName: 'foo'}, {stateName: 'bar'}]};
-            GuiTestsTreeBuilder.prototype.getTestBranch.withArgs('result-id').returns(testBranch);
-
-            const estimatedStatus = reportBuilder.getUpdatedReferenceTestStatus(testResult);
-
-            assert.equal(estimatedStatus, ERROR);
-        });
-
-        it('should return "updated", if there are no errors', async () => {
-            const reportBuilder = await mkGuiReportBuilder_();
-            const testResult = {id: 'result-id', imagesInfo: [{stateName: 'foo'}]};
-            const testBranch = {result: {status: 'fail'}, images: [{stateName: 'foo'}]};
-            GuiTestsTreeBuilder.prototype.getTestBranch.withArgs('result-id').returns(testBranch);
-
-            const estimatedStatus = reportBuilder.getUpdatedReferenceTestStatus(testResult);
-
-            assert.equal(estimatedStatus, UPDATED);
         });
     });
 

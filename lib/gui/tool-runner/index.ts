@@ -551,23 +551,6 @@ export class ToolRunner {
             const assertViewResults = this._prepareAssertViewResults(test.imagesInfo, testAdapter);
             const {sessionId, url} = test.metaInfo as {sessionId?: string; url?: string};
 
-            const latestAttempt = reportBuilder.getLatestAttempt({
-                fullName: testAdapter.fullName,
-                browserId: testAdapter.browserId
-            });
-
-            const latestResult = testAdapter.createTestResult({
-                assertViewResults,
-                status: UPDATED,
-                attempt: latestAttempt,
-                error: test.error,
-                sessionId,
-                meta: {url},
-                duration: 0
-            });
-
-            const estimatedStatus = reportBuilder.getUpdatedReferenceTestStatus(latestResult);
-
             const formattedResultWithoutAttempt = testAdapter.createTestResult({
                 assertViewResults,
                 status: UPDATED,
@@ -581,7 +564,7 @@ export class ToolRunner {
             const formattedResult = reportBuilder.provideAttempt(formattedResultWithoutAttempt);
             const formattedResultUpdated = await reporterHelper.updateReferenceImages(formattedResult, this._reportPath, this._handleReferenceUpdate.bind(this));
 
-            await reportBuilder.addTestResult(formattedResultUpdated, {status: estimatedStatus});
+            await reportBuilder.addTestResult(formattedResultUpdated);
 
             return reportBuilder.getTestBranch(formattedResultUpdated.id);
         }));
@@ -620,18 +603,18 @@ export class ToolRunner {
                     previousExpectedPath,
                     shouldRemoveReference,
                     shouldRevertReference,
-                    newResult
+                    acceptedResult
                 } = undoResultData;
 
                 updatedImage && updatedImages.push(updatedImage);
                 removedResult && removedResultIds.push(removedResult.id);
 
                 if (shouldRemoveReference) {
-                    await reporterHelper.removeReferenceImage(newResult, stateName);
+                    await reporterHelper.removeReferenceImage(acceptedResult, stateName);
                 }
 
-                if (shouldRevertReference && removedResult) {
-                    await reporterHelper.revertReferenceImage(removedResult, newResult, stateName);
+                if (shouldRevertReference) {
+                    await reporterHelper.revertReferenceImage(acceptedResult, stateName);
                 }
 
                 if (previousExpectedPath) {

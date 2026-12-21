@@ -34,6 +34,8 @@ export interface TestHistorySpec {
     browserId: string;
 }
 
+type StoredAttempt = TestHistorySpec & {status: TestStatus; timestamp: number};
+
 export interface DbTestResult {
     description?: string | null;
     error?: TestError;
@@ -208,10 +210,20 @@ export class SqliteClient {
         this._db.run(sentence, deleteArgs);
     }
 
-    deleteLastTestResult(test: TestHistorySpec & {
-        status: TestStatus;
-        timestamp: number;
-    }): void {
+    deleteLastTestResult(test: StoredAttempt): void {
+        const {where, args} = this._lastAttemptCondition(test);
+        this.delete({where}, ...args);
+    }
+
+    updateLastTestResult(test: StoredAttempt, update: Pick<DbTestResult, 'imagesInfo' | 'status' | 'metaInfo'>): void {
+        const {where, args} = this._lastAttemptCondition(test);
+        this._db.run(
+            `UPDATE ${DB_SUITES_TABLE_NAME} SET ${DB_COLUMNS.IMAGES_INFO} = ?, ${DB_COLUMNS.STATUS} = ?, ${DB_COLUMNS.META_INFO} = ? WHERE ${where}`,
+            [JSON.stringify(update.imagesInfo), update.status, JSON.stringify(update.metaInfo), ...args]
+        );
+    }
+
+    private _lastAttemptCondition(test: StoredAttempt): {where: string; args: string[]} {
         const where = [
             `${DB_COLUMNS.SUITE_PATH} = ?`,
             `${DB_COLUMNS.NAME} = ?`,
@@ -219,9 +231,10 @@ export class SqliteClient {
             `${DB_COLUMNS.TIMESTAMP} = ?`
         ].join(' AND ');
 
-        this.delete({
-            where: `rowid = (SELECT rowid FROM ${DB_SUITES_TABLE_NAME} WHERE ${where} ORDER BY rowid DESC LIMIT 1)`
-        }, JSON.stringify(test.suitePath), test.browserId, test.status, test.timestamp.toString());
+        return {
+            where: `rowid = (SELECT rowid FROM ${DB_SUITES_TABLE_NAME} WHERE ${where} ORDER BY rowid DESC LIMIT 1)`,
+            args: [JSON.stringify(test.suitePath), test.browserId, test.status, test.timestamp.toString()]
+        };
     }
 
     private _createSentence(params: { where?: string; orderBy?: string; orderDescending?: boolean; limit?: number }): string {

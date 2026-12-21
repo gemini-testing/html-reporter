@@ -68,6 +68,20 @@ describe('Diff highlights', () => {
         assert.lengthOf(outlines(), 3);
     });
 
+    it('fades the actual outline with its screenshot in Onion Skin', () => {
+        const {container, getByRole} = mkConnectedComponent(<AssertViewResult
+            result={{...image, diffRects, meta: {referenceOffsetY: 1}}} diffMode={DiffModes.ONION_SKIN.id} />, {initialState: {}});
+        const [expected, actual] = Array.from(container.querySelectorAll('img'));
+        const slider = getByRole('slider');
+
+        fireEvent.keyDown(slider, {key: 'Home', keyCode: 36});
+
+        assert.equal(actual.parentElement?.style.opacity, '0');
+        assert.exists(actual.parentElement?.querySelector('path[vector-effect]'));
+        assert.equal(expected.parentElement?.style.opacity, '');
+        assert.exists(expected.parentElement?.querySelector('path[transform="translate(0 1)"]'));
+    });
+
     it('persists visibility across viewers and remounts', () => {
         const first = renderDetails({...image, diffRects});
         const toggle = {name: 'Diff highlights'};

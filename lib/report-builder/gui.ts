@@ -1,11 +1,11 @@
 import _ from 'lodash';
 import {StaticReportBuilder, StaticReportBuilderOptions} from './static';
 import {GuiTestsTreeBuilder, GuiTestsTreeBuilderState, TestBranch, TestEqualDiffsData, TestRefUpdateData} from '../tests-tree-builder/gui';
-import {UPDATED, DB_COLUMNS, TestStatus, DEFAULT_TITLE_DELIMITER, IDLE, SKIPPED, SUCCESS, UNKNOWN_ATTEMPT} from '../constants';
+import {UPDATED, DEFAULT_TITLE_DELIMITER, IDLE, SKIPPED, SUCCESS, UNKNOWN_ATTEMPT} from '../constants';
 import {ConfigForStaticFile, getConfigForStaticFile} from '../server-utils';
 import {ReporterTestResult} from '../adapters/test-result';
 import {Tree} from '../tests-tree-builder/base';
-import {ImageInfoFull, ImageInfoWithState, ReporterConfig, TreeImage} from '../types';
+import {ImageInfoFull, ReporterConfig, TreeImage} from '../types';
 import {determineStatus, isUpdatedStatus} from '../common-utils';
 import {HtmlReporterValues} from '../plugin-api';
 import {StaticTestsTreeBuilder} from '../tests-tree-builder/static';
@@ -21,7 +21,7 @@ interface UndoAcceptImageResult {
     previousExpectedPath: string | null;
     shouldRemoveReference: boolean;
     shouldRevertReference: boolean;
-    newResult: ReporterTestResult;
+    acceptedResult: ReporterTestResult;
 }
 
 export interface GuiReportBuilderTestsState {
@@ -231,7 +231,7 @@ export class GuiReportBuilder extends StaticReportBuilder {
         }));
 
         this._writeTestResult(formattedResult);
-        this._addTestResultToTree(formattedResult);
+        this._testsTree.addTestResult(formattedResult);
     }
 
     getTestBranch(id: string): TestBranch {
@@ -261,7 +261,7 @@ export class GuiReportBuilder extends StaticReportBuilder {
 
         const {
             imageId,
-            status,
+            resultStatus,
             timestamp,
             previousImage,
             shouldRemoveResult
@@ -274,80 +274,62 @@ export class GuiReportBuilder extends StaticReportBuilder {
 
         let updatedImage: TreeImage | undefined, removedResult: ReporterTestResult | undefined;
 
+        const dbResult = {suitePath, browserId: browserName, status: resultStatus, timestamp};
+
         if (shouldRemoveResult) {
+            this._dbClient.deleteLastTestResult(dbResult);
             this._testsTree.removeTestResult(resultId);
             this._testAttemptManager.removeAttempt(testResult);
 
             removedResult = testResult;
         } else {
             updatedImage = this._testsTree.updateImageInfo(imageId, previousImage);
-        }
-
-        const newResult = copyAndUpdate(testResult, {attempt: this._testAttemptManager.getCurrentAttempt(testResult)});
-
-        this._deleteTestResultFromDb({where: [
-            `${DB_COLUMNS.SUITE_PATH} = ?`,
-            `${DB_COLUMNS.NAME} = ?`,
-            `${DB_COLUMNS.STATUS} = ?`,
-            `${DB_COLUMNS.TIMESTAMP} = ?`,
-            `json_extract(${DB_COLUMNS.IMAGES_INFO}, '$[0].stateName') = ?`
-        ].join(' AND ')}, JSON.stringify(suitePath), browserName, status, timestamp.toString(), stateName);
-
-        return {updatedImage, removedResult, previousExpectedPath, shouldRemoveReference, shouldRevertReference, newResult};
-    }
-
-    getUpdatedReferenceTestStatus(testResult: ReporterTestResult): TestStatus {
-        const resultId = testResult.id;
-        const originalResult = this._testsTree.getTestBranch(resultId);
-        const omittedImageStates = testResult.imagesInfo.flatMap(image => 'stateName' in image ? [image.stateName] : []);
-
-        const estimatedStatus = determineStatus({
-            status: originalResult.result.status,
-            error: originalResult.result.error,
-            imagesInfo: originalResult.images.filter(image => !image.stateName || !omittedImageStates.includes(image.stateName))
-        });
-
-        return estimatedStatus === SUCCESS ? UPDATED : estimatedStatus;
-    }
-
-    override async addTestResult(
-        formattedResultOriginal: ReporterTestResult,
-        updates?: Partial<ReporterTestResult>
-    ): Promise<ReporterTestResult> {
-        const formattedResult = await super.addTestResult(formattedResultOriginal);
-
-        return this._addTestResultToTree(formattedResult, updates);
-    }
-
-    private _addTestResultToTree(formattedResult: ReporterTestResult, updates?: Partial<ReporterTestResult>): ReporterTestResult {
-        const formattedResultWithImages = this._loadImagesFromPreviousAttempt(formattedResult);
-        const resultOverrided = updates
-            ? copyAndUpdate(formattedResultWithImages, updates)
-            : formattedResultWithImages;
-
-        this._testsTree.addTestResult(resultOverrided);
-
-        return resultOverrided;
-    }
-
-    private _loadImagesFromPreviousAttempt(formattedResult: ReporterTestResult): ReporterTestResult {
-        if (formattedResult.status !== UPDATED) {
-            return formattedResult;
-        }
-
-        const previousResultId = copyAndUpdate(formattedResult, {attempt: formattedResult.attempt - 1}).id;
-        const newImagesInfo = _.clone(this._testsTree.getImagesInfo(previousResultId)) as ImageInfoFull[];
-
-        if (newImagesInfo.length) {
-            formattedResult.imagesInfo?.forEach((imageInfo) => {
-                const {stateName} = imageInfo as ImageInfoWithState;
-                let index = _.findIndex(newImagesInfo, {stateName});
-                index = index >= 0 ? index : _.findLastIndex(newImagesInfo);
-
-                newImagesInfo[index] = imageInfo;
+            const {result, images} = this._testsTree.getTestBranch(resultId);
+            this._dbClient.updateLastTestResult(dbResult, {
+                status: result.status,
+                metaInfo: result.metaInfo,
+                imagesInfo: toImagesInfo(images)
             });
         }
 
-        return copyAndUpdate(formattedResult, {imagesInfo: newImagesInfo});
+        return {updatedImage, removedResult, previousExpectedPath, shouldRemoveReference, shouldRevertReference, acceptedResult: testResult};
     }
+
+    override async addTestResult(original: ReporterTestResult): Promise<ReporterTestResult> {
+        let result: ReporterTestResult;
+        if (original.status === UPDATED) {
+            // The reference files have already been saved. Persist the same complete attempt we display.
+            result = this._mergeReferenceUpdate(this.provideAttempt(original));
+            this._writeTestResult(result);
+        } else {
+            result = await super.addTestResult(original);
+        }
+
+        this._testsTree.addTestResult(result);
+
+        return result;
+    }
+
+    private _mergeReferenceUpdate(update: ReporterTestResult): ReporterTestResult {
+        const previousId = copyAndUpdate(update, {attempt: update.attempt - 1}).id;
+        const {result, images} = this._testsTree.getTestBranch(previousId);
+        const imagesInfo = toImagesInfo(images);
+
+        for (const image of update.imagesInfo) {
+            if (!('stateName' in image)) {
+                continue;
+            }
+
+            const index = images.findIndex(previous => previous.stateName === image.stateName);
+            imagesInfo[index === -1 ? imagesInfo.length : index] = image;
+        }
+
+        const status = determineStatus({status: result.status, error: result.error, imagesInfo});
+
+        return copyAndUpdate(update, {imagesInfo, status: status === SUCCESS ? UPDATED : status});
+    }
+}
+
+function toImagesInfo(images: TreeImage[]): ImageInfoFull[] {
+    return images.map(image => _.omit(image, ['id', 'parentId']) as ImageInfoFull);
 }

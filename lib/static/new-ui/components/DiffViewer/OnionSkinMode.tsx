@@ -32,7 +32,7 @@ export function OnionSkinMode(props: OnionSkinModeProps): ReactNode {
     return <div style={wrapperStyle}>
         <div className={classNames(commonStyles.imagesContainer, styles.onionSkin, 'image-outline')}>
             <Screenshot containerClassName={commonStyles.screenshotContainer} imageClassName={styles.image} image={expected} />
-            <Screenshot containerClassName={classNames(commonStyles.screenshotContainer, styles['image-wrapper--actual'])} imageClassName={styles.image} image={actual} style={actualImageStyle} />
+            <Screenshot containerClassName={classNames(commonStyles.screenshotContainer, styles['image-wrapper--actual'])} imageClassName={styles.image} image={actual} containerStyle={actualImageStyle} />
         </div>
         <div className={styles.sliderContainer} onClick={onClick}>
             <Slider
