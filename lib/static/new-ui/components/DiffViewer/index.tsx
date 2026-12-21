@@ -19,7 +19,7 @@ interface DiffViewerProps {
     actualImg: ImageFile;
     expectedImg: ImageFile;
     diffImg: ImageFile;
-    diffClusters: CoordBounds[];
+    diffClusters?: CoordBounds[];
     diffMode: DiffModeId;
     /** For cosmetics, will be displayed in diff label. */
     differentPixels?: number;

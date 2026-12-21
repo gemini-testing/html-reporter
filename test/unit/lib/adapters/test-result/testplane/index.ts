@@ -268,6 +268,20 @@ describe('TestplaneTestResultAdapter', () => {
             ]);
         });
 
+        it('should pass through highlight rectangles and comparison metadata on failures', () => {
+            const diffRects = [{left: 3, top: 1, right: 23, bottom: 17}];
+            const meta = {mlModel: 'default@1', referenceOffsetY: 1};
+            const assertion = {
+                name: 'ImageDiffError', message: 'diff', stateName: 'card', diffRects, meta,
+                currImg: {path: 'actual.png', size: {width: 64, height: 64}},
+                refImg: {path: 'reference.png', size: {width: 64, height: 65}},
+                diffClusters: [], diffOpts: {} as any, differentPixels: 8, diffRatio: 0.002
+            };
+            const adapter = mkTestplaneTestResultAdapter(mkTestResult_({assertViewResults: [assertion]}));
+
+            assert.deepInclude(adapter.imagesInfo[0], {status: TestStatus.FAIL, diffRects, meta});
+        });
+
         it('should correctly format no ref assert view result', () => {
             const testResult = mkTestResult_({
                 timestamp: 100500,
@@ -320,6 +334,23 @@ describe('TestplaneTestResultAdapter', () => {
                     refImg: {path: 'ref-path', size: {height: 15, width: 25}}
                 }
             ]);
+        });
+
+        it('should retain the original comparison on an ML-accepted assertion', () => {
+            const size = {width: 25, height: 15};
+            const refImg = {path: 'reference.png', relativePath: 'reference.png', size};
+            const currImg = {path: 'actual.png', size};
+            const diffImg = {path: 'original-diff.png', size};
+            const assertion = {
+                stateName: 'card', refImg, currImg, diffImg, meta: {mlModel: 'default@1'},
+                diffClusters: [], differentPixels: 3, diffRatio: 0.008
+            };
+            const adapter = mkTestplaneTestResultAdapter(mkTestResult_({assertViewResults: [assertion]}));
+
+            assert.deepEqual(adapter.imagesInfo, [{
+                status: TestStatus.SUCCESS, stateName: 'card', refImg, expectedImg: refImg, actualImg: currImg,
+                diffImg, meta: {mlModel: 'default@1'}, diffClusters: [], differentPixels: 3, diffRatio: 0.008
+            }]);
         });
 
         it('should correctly format success assert view result', () => {

@@ -6,6 +6,7 @@ import {Icon, Hotkey, Button, ButtonView} from '@gravity-ui/uikit';
 
 import styles from './index.module.css';
 import {isAcceptable, isScreenRevertable} from '@/static/modules/utils';
+import {canAcceptSuccessfulDiff} from '@/static/modules/utils/imageEntity';
 import {useIsRunning} from '@/static/new-ui/hooks/useIsRunning';
 import {
     staticAccepterStageScreenshot,
@@ -38,7 +39,7 @@ export const AcceptButton = ({className, imageId, isLastResult = true, isFocused
     const image = useSelector(state => state.tree.images.byId[imageId]);
 
     const isUndoAvailable = isScreenRevertable({gui: isGui, image: image, isLastResult, isStaticImageAccepterEnabled});
-    const isAcceptAvailable = isAcceptable(image);
+    const isAcceptAvailable = isAcceptable(image) || canAcceptSuccessfulDiff(image);
     const isEditScreensAvailable = useSelector(state => state.app.availableFeatures)
         .find(feature => feature.name === EditScreensFeature.name);
 

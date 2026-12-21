@@ -189,7 +189,7 @@ export function VisualChecksStickyHeader({currentNamedImage, treeData, onImageCh
                 <AssertViewStatus image={currentImage}/>
                 <Divider orientation={'vertical'}/>
                 <Flex gap={2}>
-                    <DiffModeSelector className={styles.diffModeSelect} qa="diff-mode-select" />
+                    <DiffModeSelector qa="diff-mode-select" image={currentImage}/>
                     {diffMode === '2-up-interactive' && (
                         <>
                             <IconButton

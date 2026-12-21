@@ -1,14 +1,15 @@
 import {
     State,
     BrowserEntity,
-    ImageEntity,
     ResultEntity,
     SuiteEntity,
     SuiteState,
-    BrowserState, GroupEntity, TreeViewMode
+    BrowserState,
+    GroupEntity,
+    TreeViewMode
 } from '@/static/new-ui/types/store';
 import {EditScreensFeature, RunTestsFeature} from '@/constants';
-import {BrowserItem} from '@/types';
+import {BrowserItem, TreeImage} from '@/types';
 
 export const getToolName = (state: State): string => state.apiValues.toolName;
 export const getAllRootSuiteIds = (state: State): string[] => state.tree.suites.allRootIds;
@@ -20,7 +21,7 @@ export const getBrowsers = (state: State): Record<string, BrowserEntity> => stat
 export const getBrowsersState = (state: State): Record<string, BrowserState> => state.tree.browsers.stateById;
 export const getAllBrowserIds = (state: State): string[] => state.tree.browsers.allIds;
 export const getResults = (state: State): Record<string, ResultEntity> => state.tree.results.byId;
-export const getImages = (state: State): Record<string, ImageEntity> => state.tree.images.byId;
+export const getImages = (state: State): Record<string, TreeImage> => state.tree.images.byId;
 
 export const getIsInitialized = (state: State): boolean => state.app.isInitialized;
 export const getIsStaticImageAccepterEnabled = (state: State): boolean => state.staticImageAccepter.enabled;

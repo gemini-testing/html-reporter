@@ -1,9 +1,9 @@
 import _ from 'lodash';
 import path from 'node:path';
-import {BaseTestsTreeBuilder, Tree, TreeImage, TreeTestResult, TreeSuite} from './base';
-import {TestStatus, UPDATED} from '../constants';
-import {isUpdatedStatus} from '../common-utils';
-import {ImageFile, ImageInfoWithState} from '../types';
+import {BaseTestsTreeBuilder, Tree, TreeTestResult, TreeSuite} from './base';
+import {TestStatus, UPDATED, SUCCESS} from '../constants';
+import {determineStatus, isAcceptedByML, isUpdatedStatus} from '../common-utils';
+import {ImageFile, TreeImage, TreeImageDiff} from '../types';
 import type {ReporterTestResult} from '../adapters/test-result';
 import type {TreePatchScope} from './tree-patch';
 
@@ -32,7 +32,10 @@ export interface TestRefUpdateData {
     attempt: number;
 }
 
-export type TestEqualDiffsData = TreeImage & { browserName: string };
+export type TestEqualDiffsData = TreeImageDiff & {
+    browserName: string;
+    diffClusters: NonNullable<TreeImageDiff['diffClusters']>;
+};
 
 export interface GuiTestsTreeBuilderState {
     tree: Tree;
@@ -44,6 +47,7 @@ export interface GuiTestsTreeBuilderState {
 interface TestUndoRefUpdateData {
     imageId: string;
     status: TestStatus;
+    resultStatus: TestStatus;
     timestamp: number;
     previousImage: TreeImage | null;
     previousImageId: string | null;
@@ -323,12 +327,13 @@ export class GuiTestsTreeBuilder extends BaseTestsTreeBuilder {
             const suite = this._tree.suites.byId[browser.parentId];
 
             const imagesInfo = imagesByResultId[resultId]
-                .filter(treeImage => (treeImage as ImageInfoWithState).stateName)
-                .map<TestRefUpdateData['imagesInfo'][number]>((treeImage) => ({
-                    stateName: (treeImage as ImageInfoWithState).stateName as string,
-                    actualImg: treeImage.actualImg as ImageFile,
-                    status: UPDATED
-                }));
+                .flatMap(image => {
+                    if (!image.stateName || !('actualImg' in image)) {
+                        return [];
+                    }
+
+                    return [{stateName: image.stateName, actualImg: image.actualImg, status: UPDATED}];
+                });
 
             return {
                 suite: {path: suite.suitePath.slice(0, -1)},
@@ -343,18 +348,31 @@ export class GuiTestsTreeBuilder extends BaseTestsTreeBuilder {
     }
 
     getImageDataToFindEqualDiffs(imageIds: string[]): TestEqualDiffsData[] {
-        return imageIds.map((imageId) => {
+        const comparisons: TestEqualDiffsData[] = [];
+
+        for (const imageId of imageIds) {
             const image = this._tree.images.byId[imageId];
+
+            if (image?.status !== TestStatus.FAIL || !image.diffClusters?.length) {
+                // The first image is the selection. Never substitute another candidate for it.
+                if (imageId === imageIds[0]) {
+                    return [];
+                }
+                continue;
+            }
+
             const result = this._tree.results.byId[image.parentId];
             const {name: browserName} = this._tree.browsers.byId[result.parentId];
 
-            return {...image, browserName};
-        });
+            comparisons.push({...image, diffClusters: image.diffClusters, browserName});
+        }
+
+        return comparisons;
     }
 
     getResultDataToUnacceptImage(resultId: string, stateName: string): TestUndoRefUpdateData | null {
         const imageId = this._tree.results.byId[resultId].imageIds.find(imageId => {
-            return (this._tree.images.byId[imageId] as ImageInfoWithState).stateName === stateName;
+            return this._tree.images.byId[imageId].stateName === stateName;
         });
 
         if (!imageId) {
@@ -370,8 +388,7 @@ export class GuiTestsTreeBuilder extends BaseTestsTreeBuilder {
 
         const previousImageId = previousResult
             ? previousResult.imageIds.find(imageId =>
-                (this._tree.images.byId[imageId] as ImageInfoWithState).stateName ===
-                (image as ImageInfoWithState).stateName) as string
+                this._tree.images.byId[imageId].stateName === image.stateName) as string
             : null;
         const previousImage = previousImageId
             ? this._tree.images.byId[previousImageId]
@@ -385,6 +402,7 @@ export class GuiTestsTreeBuilder extends BaseTestsTreeBuilder {
         return {
             imageId,
             status: image.status,
+            resultStatus: result.status,
             timestamp: result.timestamp,
             previousImage,
             previousImageId,
@@ -406,6 +424,15 @@ export class GuiTestsTreeBuilder extends BaseTestsTreeBuilder {
         } as TreeImage;
 
         this._tree.images.byId[imageId] = updatedImage;
+
+        const result = this._tree.results.byId[currentImage.parentId];
+        const imagesInfo = this.getImagesInfo(result.id);
+        const status = determineStatus({status: result.status, error: result.error, imagesInfo});
+        result.status = status === SUCCESS ? UPDATED : status;
+        if (imagesInfo.some(isAcceptedByML)) {
+            result.metaInfo.acceptedByML = true;
+        }
+        this._setStatusForBranch(result.suitePath);
 
         return updatedImage;
     }

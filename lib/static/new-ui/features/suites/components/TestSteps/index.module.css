@@ -20,6 +20,17 @@
     padding-right: 1px;
 }
 
+.label {
+    composes: item from '../TestStepArgs/index.module.css';
+    flex-shrink: 0;
+}
+
+.green {
+    --color-tag-title: var(--g-color-text-positive-heavy);
+    --color-tag-bg: var(--g-color-base-positive-light);
+    --color-tag-bg-hover: var(--g-color-base-positive-light-hover);
+}
+
 .step-duration {
     margin-left: auto;
     padding: 0 8px;

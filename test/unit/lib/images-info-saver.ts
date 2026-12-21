@@ -7,6 +7,7 @@ import {
     ImageBuffer,
     ImageFile,
     ImageInfoDiff,
+    ImageInfoSuccessWithDiffData,
     ImageInfoNoRef,
     ImageInfoSuccess,
     TestSpecByPath
@@ -158,6 +159,25 @@ describe('images-info-saver', () => {
 
                 assert.notCalled(saveDiffToStub);
                 assert.notCalled(imageFileSaver.saveImg);
+            });
+
+            it('should persist the original comparison and keep the ML assertion successful', async () => {
+                const size = {width: 20, height: 10};
+                const image = {
+                    status: TestStatus.SUCCESS, meta: {mlModel: 'default@1'}, stateName: 'card',
+                    expectedImg: {path: 'expected.png', size}, actualImg: {path: 'actual.png', size},
+                    diffImg: {path: 'looks-same.png', size}
+                } satisfies ImageInfoSuccessWithDiffData;
+                const testResult = {imagesInfo: [image]} as unknown as ReporterTestResult;
+
+                const saved = (await imagesInfoSaver.save(testResult)).imagesInfo[0] as ImageInfoSuccessWithDiffData;
+
+                assert.equal(saved.status, TestStatus.SUCCESS);
+                assert.equal(saved.meta?.mlModel, 'default@1');
+                assert.equal(saved.actualImg.path, 'report-current-path');
+                assert.equal(saved.expectedImg.path, 'report-expected-path');
+                assert.equal(saved.diffImg.path, 'report-diff-path');
+                assert.calledWith(imageFileSaver.saveImg, 'looks-same.png', {reportDir: reportPath, destPath: 'report-diff-path'});
             });
 
             it('should save and update path when diff image path is provided', async () => {

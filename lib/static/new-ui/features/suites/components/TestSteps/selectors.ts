@@ -3,9 +3,9 @@ import {Action, AssertViewResult, Attachment, ErrorInfo, Step, StepType} from '.
 import {TestStepCompressed, TestStepKey} from '@/types';
 import {unstable_ListTreeItemType as ListTreeItemType} from '@gravity-ui/uikit/unstable';
 import {TestStatus, ToolName} from '@/constants';
-import {isAssertViewError, isImageDiffError, mergeSnippetIntoErrorStack} from '@/common-utils';
+import {isAcceptedByML, isAssertViewError, isImageDiffError, mergeSnippetIntoErrorStack} from '@/common-utils';
 import {traverseTree} from '@/static/new-ui/features/suites/components/TestSteps/utils';
-import {ImageEntityError} from '@/static/new-ui/types/store';
+import {isSuccessWithDiffData} from '@/static/modules/utils/imageEntity';
 import {
     getCurrentResult,
     getCurrentResultImages,
@@ -16,7 +16,7 @@ import {getToolName} from '@/static/new-ui/store/selectors';
 export const getTestSteps = createSelector(
     [getToolName, getCurrentResult, getCurrentResultImages],
     (toolName, result, images): ListTreeItemType<Step>[] => {
-        if (!result || !result.history) {
+        if (!result || (!result.history && !images.some(isSuccessWithDiffData))) {
             return [];
         }
 
@@ -59,7 +59,7 @@ export const getTestSteps = createSelector(
             return deepestErrorStep;
         }
 
-        const steps = formatTestSteps(result.history, result.id);
+        const steps = formatTestSteps(result.history ?? [], result.id);
 
         // Adding error stack
         if (result.error && !isImageDiffError(result.error) && !isAssertViewError(result.error)) {
@@ -173,6 +173,13 @@ export const getTestSteps = createSelector(
 
             if (matchedStep.data.type === StepType.Action) {
                 matchedStep.data.status = image.status;
+                if (isSuccessWithDiffData(image)) {
+                    matchedStep.data.collapsedByDefault = true;
+                }
+
+                if (isAcceptedByML(image)) {
+                    matchedStep.data.labels = [{text: 'Accepted by ML', color: 'green'}];
+                }
             }
 
             if (matchedStep.children && matchedStep.children.length > 0) {
@@ -192,7 +199,7 @@ export const getTestSteps = createSelector(
 
         // Adding page screenshot
         const pageScreenshot = images.find(image => image.status === TestStatus.ERROR && !image.stateName);
-        if (pageScreenshot) {
+        if (pageScreenshot?.status === TestStatus.ERROR) {
             steps.push({
                 id: 'page-screenshot',
                 data: {
@@ -204,7 +211,7 @@ export const getTestSteps = createSelector(
                     id: 'page-screenshot-image',
                     data: {
                         type: StepType.SingleImage,
-                        image: (pageScreenshot as ImageEntityError).actualImg
+                        image: pageScreenshot.actualImg
                     }
                 }]
             });
@@ -226,13 +233,11 @@ export const getStepsExpandedById = createSelector(
 
             const stepId = step.id as string;
 
-            const isUpdatedAssertView = step.data.type === StepType.Action &&
-                step.data.title === 'assertView' &&
-                step.data.status === TestStatus.UPDATED;
+            const collapsedByDefault = step.data.type === StepType.Action && (
+                step.data.collapsedByDefault || (step.data.title === 'assertView' && step.data.status === TestStatus.UPDATED)
+            );
 
-            const defaultExpanded = !isUpdatedAssertView;
-
-            result[stepId] = expandedStepsById[stepId] ?? defaultExpanded;
+            result[stepId] = expandedStepsById[stepId] ?? !collapsedByDefault;
         });
 
         return result;

@@ -7,6 +7,7 @@ import {addTimestamp, encodePathSegments} from '@/static/new-ui/components/Scree
 import {DiffCircle, DiffCircleHandle} from '@/static/new-ui/components/Screenshot/DiffCircle';
 import {ImageWithMagnifier} from '@/static/new-ui/components/ImageWithMagnifier';
 import {ImageFile, ImageSize} from '@/types';
+import {DiffRectOverlay} from './DiffRectHighlights';
 import styles from './index.module.css';
 
 interface ScreenshotProps {
@@ -109,6 +110,7 @@ export const Screenshot = forwardRef<HTMLImageElement, ScreenshotProps>(function
             onMouseLeave={props.onMouseLeave}
             onMouseMove={props.onMouseMove}
         />
+        <DiffRectOverlay image={image} imageRef={localImageRef} />
         {diffCircles}
     </div>;
 });
