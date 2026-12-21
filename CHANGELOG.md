@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 12.2.0 (2026-12-21)
+
+
+### Features
+
+* support ML assertView models in UI ([#832](https://github.com/gemini-testing/html-reporter/issues/832)) ([4b34fe5](https://github.com/gemini-testing/html-reporter/commit/4b34fe5bf18c870f66c60e1e58834b54994b0382))
+
 ## 12.1.0 (2026-12-11)
 
 
