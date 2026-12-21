@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### 12.2.1 (2026-12-21)
+
+
+### Bug Fixes
+
+* return version react-virtualized to 9.22.5 ([671b392](https://github.com/gemini-testing/html-reporter/commit/671b392023399047c6c87b24acb413be0719ca4d))
+
 ## 12.2.0 (2026-12-21)
 
 
