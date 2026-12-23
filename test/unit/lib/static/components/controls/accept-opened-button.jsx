@@ -42,6 +42,15 @@ describe('<AcceptOpenedButton />', () => {
         assert.isTrue(component.getByRole('button').disabled);
     });
 
+    it('should disable bulk acceptance in the cached tree', () => {
+        selectors.getAcceptableOpenedImageIds.returns(['cached']);
+        const component = mkConnectedComponent(<AcceptOpenedButton />, {
+            initialState: {app: {isGuiInitializing: true}}
+        });
+
+        assert.isTrue(component.getByRole('button').disabled);
+    });
+
     it('should be enabled if acceptable opened images are present', () => {
         const state = mkState({initialState: {processing: false}});
         const acceptableOpenedImageIds = ['img-id-1'];

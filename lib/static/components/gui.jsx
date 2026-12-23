@@ -15,7 +15,6 @@ import FaviconChanger from './favicon-changer';
 import ExtensionPoint from './extension-point';
 import BottomProgressBar from './bottom-progress-bar';
 import {MetrikaScript} from '@/static/new-ui/components/MetrikaScript';
-import {ClientEvents} from '../../gui/constants/client-events';
 
 class Gui extends Component {
     static propTypes = {
@@ -31,38 +30,13 @@ class Gui extends Component {
     };
 
     componentDidMount() {
-        this.props.actions.thunkInitGuiReport();
-        this._subscribeToEvents();
+        this._eventSource = new EventSource('/events');
+        this.props.actions.thunkInitGuiReport({eventSource: this._eventSource});
     }
 
     componentWillUnmount() {
+        this._eventSource.close();
         this.props.actions.finGuiReport();
-    }
-
-    _subscribeToEvents() {
-        const {actions} = this.props;
-        const eventSource = new EventSource('/events');
-
-        eventSource.addEventListener(ClientEvents.BEGIN_SUITE, (e) => {
-            const data = JSON.parse(e.data);
-            actions.suiteBegin(data);
-        });
-
-        eventSource.addEventListener(ClientEvents.BEGIN_STATE, (e) => {
-            const data = JSON.parse(e.data);
-            actions.testBegin(data);
-        });
-
-        [ClientEvents.TEST_RESULT, ClientEvents.ERROR].forEach((eventName) => {
-            eventSource.addEventListener(eventName, (e) => {
-                const data = JSON.parse(e.data);
-                actions.testResult(data);
-            });
-        });
-
-        eventSource.addEventListener(ClientEvents.END, () => {
-            actions.thunkTestsEnd();
-        });
     }
 
     render() {

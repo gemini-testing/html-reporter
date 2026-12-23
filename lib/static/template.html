@@ -5,7 +5,9 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css"/>
 <link id="dynamic-favicon" rel="icon" type="image/png" href="icons/favicon.png"/>
+<% if (preloadDatabaseUrls) { %>
 <link rel="preload" href="databaseUrls.json" as="fetch" crossorigin="anonymous"/>
+<% } %>
 <link rel="preload" href="sql-wasm.wasm" as="fetch" crossorigin="anonymous"/>
 <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,100..900;1,100..900&amp;family=Roboto+Mono:ital,wght@0,100..700;1,100..700&amp;display=swap" rel="stylesheet">
 </head>

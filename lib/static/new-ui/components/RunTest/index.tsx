@@ -40,13 +40,6 @@ export const RunTestButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, R
             }
         };
 
-        if (!isRunTestsAvailable) {
-            return null;
-        }
-
-        const loadedPluginConfigs = plugins.getLoadedConfigs();
-        const pluginComponents = getExtensionPointComponents(loadedPluginConfigs, ExtensionPointName.RunTestOptions);
-        const hasRunTestOptions = pluginComponents.length > 0;
         const [isRunOptionsOpen, setIsRunOptionsOpen] = useState(false);
         const onRunOptionsOpenChange = useCallback((open: boolean) => {
             setIsRunOptionsOpen(open);
@@ -55,6 +48,10 @@ export const RunTestButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, R
         const onStopClick = useCallback((): void => {
             dispatch(thunkStopTests());
         }, [thunkStopTests, dispatch]);
+
+        if (!isRunTestsAvailable) {
+            return null;
+        }
 
         if (isRunning) {
             return (
@@ -73,6 +70,10 @@ export const RunTestButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, R
                 </div>
             );
         }
+
+        const loadedPluginConfigs = plugins.getLoadedConfigs();
+        const pluginComponents = getExtensionPointComponents(loadedPluginConfigs, ExtensionPointName.RunTestOptions);
+        const hasRunTestOptions = pluginComponents.length > 0;
 
         return <div className={styles.buttonsContainer}>
             <Button

@@ -75,6 +75,25 @@ describe('<State/>', () => {
         assert.notCalled(StateSuccess);
     });
 
+    for (const [status, control] of [[FAIL, 'test-accept'], [UPDATED, 'test-undo']]) {
+        it(`should hide ${control} in the cached tree`, () => {
+            utilsStub.isAcceptable.returns(true);
+            const ui = mkStateComponent({imageId: 'cached'}, {
+                gui: true,
+                app: {isGuiInitializing: true},
+                tree: {images: {
+                    byId: {cached: {
+                        status,
+                        stateName: 'screen'
+                    }},
+                    stateById: {cached: {shouldBeOpened: true}}
+                }}
+            });
+
+            assert.isNull(ui.queryByTestId(control));
+        });
+    }
+
     describe('"Accept" button', () => {
         it('should not render button in static report', () => {
             const stateComponent = mkStateComponent({}, {gui: false});

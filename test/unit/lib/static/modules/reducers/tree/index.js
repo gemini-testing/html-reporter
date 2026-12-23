@@ -8,6 +8,69 @@ const {mkSuite, mkBrowser, mkResult, mkImage, mkStateTree, mkStateView, mkStateP
 const {ErrorName} = require('lib/errors');
 
 describe('lib/static/modules/reducers/tree', () => {
+    it('should drop a cached selection hidden by the fresh status filter', () => {
+        const makeTree = status => mkStateTree({
+            suitesById: mkSuite({
+                id: 's1',
+                browserIds: ['b1']
+            }),
+            browsersById: mkBrowser({
+                id: 'b1',
+                parentId: 's1',
+                resultIds: ['r1']
+            }),
+            resultsById: mkResult({
+                id: 'r1',
+                parentId: 'b1',
+                status
+            })
+        });
+        const state = reducer({
+            app: mkStatePageFilters({viewMode: ViewMode.PASSED}),
+            view: mkStateView({})
+        }, {
+            type: actionNames.INIT_GUI_REPORT,
+            payload: {tree: makeTree(SUCCESS)}
+        });
+        assert.isTrue(state.tree.browsers.stateById.b1.shouldBeShown);
+        state.tree.browsers.stateById.b1.checkStatus = CHECKED;
+
+        const {tree} = reducer(state, {
+            type: actionNames.INIT_GUI_REPORT,
+            payload: {
+                tree: makeTree(FAIL),
+                preserveUiState: true
+            }
+        });
+
+        assert.isFalse(tree.browsers.stateById.b1.shouldBeShown);
+        assert.equal(tree.browsers.stateById.b1.checkStatus, UNCHECKED);
+    });
+
+    it('should preserve existing selections, add new tests and remove deleted tests when replacing the cache', () => {
+        const makeTree = ids => mkStateTree({
+            suitesById: mkSuite({id: 's1', browserIds: ids}),
+            browsersById: Object.assign({}, ...ids.map(id => mkBrowser({id, parentId: 's1', resultIds: [`r-${id}`]}))),
+            resultsById: Object.assign({}, ...ids.map(id => mkResult({id: `r-${id}`, parentId: id, status: SUCCESS})))
+        });
+        const state = reducer({app: mkStatePageFilters({}), view: mkStateView({})}, {
+            type: actionNames.INIT_GUI_REPORT, payload: {tree: makeTree(['keep', 'deleted'])}
+        });
+        state.tree.browsers.stateById.keep.checkStatus = CHECKED;
+        state.tree.suites.stateById.s1.shouldBeOpened = false;
+
+        const updated = reducer(state, {
+            type: actionNames.INIT_GUI_REPORT,
+            payload: {tree: makeTree(['keep', 'added']), preserveUiState: true}
+        });
+
+        assert.deepEqual(updated.tree.browsers.allIds, ['keep', 'added']);
+        assert.equal(updated.tree.browsers.stateById.keep.checkStatus, CHECKED);
+        assert.equal(updated.tree.browsers.stateById.added.checkStatus, UNCHECKED);
+        assert.isFalse(updated.tree.suites.stateById.s1.shouldBeOpened);
+        assert.notProperty(updated.tree.browsers.stateById, 'deleted');
+        assert.equal(updated.tree.suites.stateById.s1.checkStatus, INDETERMINATE);
+    });
     [actionNames.INIT_GUI_REPORT, actionNames.INIT_STATIC_REPORT].forEach((actionName) => {
         describe(`${actionName} action`, () => {
             it('should set status from filtered browsers to parent suites', () => {

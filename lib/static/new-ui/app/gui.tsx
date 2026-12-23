@@ -8,15 +8,12 @@ import store from '../../modules/store';
 import {
     finGuiReport,
     thunkInitGuiReport,
-    suiteBegin,
-    testBegin,
-    testResult,
-    thunkTestsEnd, setRepeatLeft, setRefreshLoading, initGuiReport
+    setRefreshLoading, initGuiReport
 } from '../../modules/actions';
 import {setGuiServerConnectionStatus} from '@/static/modules/actions/gui-server-connection';
 import actionNames from '@/static/modules/action-names';
 import {EventSourceProvider, useEventSource} from '@/static/new-ui/providers/event-source';
-import {patchTestsTree} from '@/static/modules/actions/lifecycle';
+import {type GuiWatchBuffer, patchTestsTree} from '@/static/modules/actions/lifecycle';
 import {refreshSearch, search} from '@/static/modules/search';
 
 const rootEl = document.getElementById('app') as HTMLDivElement;
@@ -25,13 +22,17 @@ const root = createRoot(rootEl);
 function Gui(): ReactNode {
     const eventSource = useEventSource();
 
-    const subscribeToEvents = (): void => {
+    useEffect(() => {
         if (!eventSource) {
             return;
         }
 
+        const watchBuffer: GuiWatchBuffer = {pending: []};
+
         eventSource.addEventListener(ClientEvents.CONNECTED, (): void => {
-            store.dispatch({type: actionNames.UPDATE_LOADING_VISIBILITY, payload: false});
+            if (store.getState().app.isInitialized) {
+                store.dispatch({type: actionNames.UPDATE_LOADING_VISIBILITY, payload: false});
+            }
 
             store.dispatch(setGuiServerConnectionStatus({isConnected: true}));
         });
@@ -44,32 +45,6 @@ function Gui(): ReactNode {
             store.dispatch(setGuiServerConnectionStatus({isConnected: false}));
         };
 
-        eventSource.addEventListener(ClientEvents.BEGIN_SUITE, (e) => {
-            const data = JSON.parse(e.data);
-            store.dispatch(suiteBegin(data));
-        });
-
-        eventSource.addEventListener(ClientEvents.BEGIN_STATE, (e) => {
-            const data = JSON.parse(e.data);
-            store.dispatch(testBegin(data));
-        });
-
-        [ClientEvents.TEST_RESULT, ClientEvents.ERROR].forEach((eventName) => {
-            eventSource.addEventListener(eventName, (e) => {
-                const data = JSON.parse(e.data);
-                store.dispatch(testResult(data));
-            });
-        });
-
-        eventSource.addEventListener(ClientEvents.END, () => {
-            store.dispatch(thunkTestsEnd());
-        });
-
-        eventSource.addEventListener(ClientEvents.REPEAT_LEFT, (e) => {
-            const data = JSON.parse(e.data);
-            store.dispatch(setRepeatLeft(data.repeatLeft));
-        });
-
         eventSource.addEventListener(ClientEvents.TESTS_REFRESH_STARTED, () => {
             flushSync(() => {
                 store.dispatch(setRefreshLoading(true));
@@ -80,9 +55,15 @@ function Gui(): ReactNode {
             try {
                 const data = JSON.parse(e.data);
                 if (data) {
+                    if (watchBuffer.pending) {
+                        watchBuffer.pending.push(data);
+                        return;
+                    }
+                    const {db} = store.getState();
+                    if (!db) {
+                        return;
+                    }
                     if (data.replacement) {
-                        const {db} = store.getState();
-
                         store.dispatch(initGuiReport({...data.replacement, db, isNewUi: true}));
                     } else {
                         store.dispatch(patchTestsTree(data));
@@ -119,15 +100,11 @@ function Gui(): ReactNode {
         eventSource.addEventListener(ClientEvents.TESTS_REFRESH_FAILED, () => {
             store.dispatch(setRefreshLoading(false));
         });
-    };
-
-    useEffect(() => {
-        if (!eventSource) {
-            return;
-        }
-
-        store.dispatch(thunkInitGuiReport({isNewUi: true}));
-        subscribeToEvents();
+        store.dispatch(thunkInitGuiReport({
+            isNewUi: true,
+            eventSource,
+            watchBuffer
+        }));
 
         return () => {
             store.dispatch(finGuiReport());

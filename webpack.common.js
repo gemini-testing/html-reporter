@@ -108,6 +108,7 @@ module.exports = {
             template: 'template.html',
             chunks: ['report'],
             templateParameters: {
+                preloadDatabaseUrls: true,
                 uiModeScript: uiModeRedirectScript
             }
         }),
@@ -122,6 +123,7 @@ module.exports = {
             template: 'template.html',
             chunks: ['gui'],
             templateParameters: {
+                preloadDatabaseUrls: false,
                 uiModeScript: uiModeRedirectScript
             }
         }),
@@ -136,6 +138,7 @@ module.exports = {
             template: 'template-old-ui.html',
             chunks: ['oldReport'],
             templateParameters: {
+                preloadDatabaseUrls: true,
                 uiModeScript: uiModeRedirectScript
             }
         }),
@@ -150,6 +153,7 @@ module.exports = {
             template: 'template-old-ui.html',
             chunks: ['oldGui'],
             templateParameters: {
+                preloadDatabaseUrls: false,
                 uiModeScript: uiModeRedirectScript
             }
         }),

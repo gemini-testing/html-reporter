@@ -13,13 +13,17 @@ describe('<TreeActionsToolbar />', () => {
     const sandbox = sinon.sandbox.create();
     afterEach(() => sandbox.restore());
 
-    const openMenu = ({gui = false, editable = true} = {}) => {
+    const renderToolbar = ({gui = false, editable = true, isGuiInitializing = false} = {}) => {
         const state = mkState({initialState: {
             gui,
-            app: {availableFeatures: gui ? [EditScreensFeature, RunTestsFeature] : editable ? [EditScreensFeature] : [], isInitialized: true},
+            app: {
+                availableFeatures: gui ? [EditScreensFeature, RunTestsFeature] : editable ? [EditScreensFeature] : [],
+                isInitialized: true,
+                isGuiInitializing
+            },
             staticImageAccepter: {enabled: !gui && editable},
             tree: {
-                browsers: {byId: {chrome: {id: 'chrome', resultIds: ['result']}}, stateById: {chrome: {shouldBeShown: false}}},
+                browsers: {allIds: ['chrome'], byId: {chrome: {id: 'chrome', resultIds: ['result']}}, stateById: {chrome: {shouldBeShown: false}}},
                 results: {byId: {result: {imageIds: ['ml', 'failure']}}},
                 images: {byId: {
                     ml: {id: 'ml', status: TestStatus.SUCCESS, meta: {mlModel: 'default@1'}, diffImg: {path: 'diff.png'}, actualImg: {path: 'actual.png'}},
@@ -30,8 +34,13 @@ describe('<TreeActionsToolbar />', () => {
         const store = configureStore([thunk])(state);
         const ui = renderWithStore(<MemoryRouter><TreeActionsToolbar/></MemoryRouter>, store);
 
-        fireEvent.click(ui.getAllByRole('button', {name: 'More tree actions'})[0]);
         return {ui, store};
+    };
+
+    const openMenu = (options) => {
+        const toolbar = renderToolbar(options);
+        fireEvent.click(toolbar.ui.getAllByRole('button', {name: 'More tree actions'})[0]);
+        return toolbar;
     };
 
     it('should stage only ML-suppressed images from the More menu', async () => {
@@ -60,6 +69,26 @@ describe('<TreeActionsToolbar />', () => {
         assert.isNull(ui.queryByText('Refresh tests tree'));
         assert.isNull(ui.queryByText('Focus on active test'));
         assert.isNull(ui.queryByRole('button', {name: 'Diff highlights'}));
+    });
+
+    it('should disable refresh in the cached tree', () => {
+        const {ui} = renderToolbar({
+            gui: true,
+            isGuiInitializing: true
+        });
+        for (const button of ui.getAllByRole('button', {name: 'Refresh'})) {
+            assert.isTrue(button.disabled);
+        }
+    });
+
+    it('should disable Run visible and its hotkey when no tests match', () => {
+        const {ui} = renderToolbar({gui: true});
+
+        for (const button of ui.getAllByRole('button', {name: 'Run'})) {
+            assert.isTrue(button.disabled);
+        }
+
+        assert.isTrue(fireEvent.keyDown(ui.container, {code: 'KeyR', shiftKey: true}));
     });
 
     it('should omit the acceptance action in read-only reports', async () => {

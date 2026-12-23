@@ -17,15 +17,20 @@ import {DataForStaticFile} from '@/server-utils';
 import {GetInitResponse} from '@/gui/server';
 import {Tree} from '@/tests-tree-builder/base';
 import {BrowserItem} from '@/types';
-import {createNotificationError} from '@/static/modules/actions/notifications';
+import {createNotification, createNotificationError, dismissNotification} from '@/static/modules/actions/notifications';
 import {setRefreshLoading} from '@/static/modules/actions/filters';
+import {search} from '@/static/modules/search';
 import {LocalStorageKey} from '@/constants/local-storage';
 import * as localStorageWrapper from '@/static/modules/local-storage-wrapper';
 import {updateTimeTravelSettings} from '../../new-ui/utils/api';
 import {TimeTravelFeature} from '@/constants';
 import type {TreePatch} from '@/tests-tree-builder/tree-patch';
+import type {TestBranch} from '@/tests-tree-builder/gui';
+import type {TestsTreeUpdate} from '@/gui/tool-runner';
+import {ClientEvents} from '@/gui/constants/client-events';
+import {cancelQueuedTestRun, setRepeatLeft, suiteBegin, testBegin, testResult, thunkRunQueuedTests, thunkTestsEnd} from './run-tests';
 
-export type InitGuiReportAction = Action<typeof actionNames.INIT_GUI_REPORT, GetInitResponse & {db: Database; isNewUi?: boolean}>;
+export type InitGuiReportAction = Action<typeof actionNames.INIT_GUI_REPORT, GetInitResponse & {db: Database | null; isNewUi?: boolean; preserveUiState?: boolean}>;
 export const initGuiReport = (payload: InitGuiReportAction['payload']): InitGuiReportAction =>
     ({type: actionNames.INIT_GUI_REPORT, payload});
 
@@ -33,15 +38,98 @@ export type PatchTestsTreeAction = Action<typeof actionNames.PATCH_TESTS_TREE, T
 export const patchTestsTree = (payload: TreePatch): PatchTestsTreeAction =>
     ({type: actionNames.PATCH_TESTS_TREE, payload});
 
-interface InitGuiReportData {
-    isNewUi?: boolean;
+export interface GuiWatchBuffer {
+    pending: TestsTreeUpdate[] | null;
 }
 
-export const thunkInitGuiReport = ({isNewUi}: InitGuiReportData = {}): AppThunk => {
-    return async (dispatch) => {
+interface InitGuiReportData {
+    isNewUi?: boolean;
+    eventSource?: EventSource;
+    watchBuffer?: GuiWatchBuffer;
+}
+
+// Another tab can start tests before this client finishes loading the database and plugins.
+function subscribeToRuns(source: EventSource, dispatch: Parameters<AppThunk>[0], getState: Parameters<AppThunk>[1]): () => void {
+    let pending: Array<() => void> | null = [];
+    const on = (event: string, handle: (message: MessageEvent) => void): void => {
+        source.addEventListener(event, (message: MessageEvent) => {
+            if (pending) {
+                pending.push(() => handle(message));
+            } else {
+                handle(message);
+            }
+        });
+    };
+
+    on(ClientEvents.BEGIN_SUITE, e => dispatch(suiteBegin(JSON.parse(e.data))));
+    on(ClientEvents.REPEAT_LEFT, e => dispatch(setRepeatLeft(JSON.parse(e.data).repeatLeft)));
+    on(ClientEvents.END, () => dispatch(thunkTestsEnd()));
+    for (const event of [ClientEvents.BEGIN_STATE, ClientEvents.TEST_RESULT, ClientEvents.ERROR]) {
+        on(event, e => {
+            const branch: TestBranch = JSON.parse(e.data);
+            if (getState().tree.browsers.byId[branch.result.parentId]) {
+                dispatch(event === ClientEvents.BEGIN_STATE ? testBegin(branch) : testResult(branch));
+            }
+        });
+    }
+
+    return () => {
+        pending?.forEach(handle => handle());
+        pending = null;
+    };
+}
+
+function applyInitialWatchUpdates(tree: Tree, updates: TestsTreeUpdate[]): Tree {
+    for (const update of updates) {
+        if ('replacement' in update) {
+            tree = update.replacement.tree;
+            continue;
+        }
+
+        for (const key of ['suites', 'browsers', 'results', 'images'] as const) {
+            const collection = tree[key];
+            const patch = update[key];
+            for (const id of patch.removedIds) {
+                delete collection.byId[id];
+            }
+            Object.assign(collection.byId, patch.byId);
+            if (patch.removedIds.length || patch.addedIds.length) {
+                // The HTTP snapshot may already include part of the SSE stream.
+                const ids = new Set(collection.allIds);
+                patch.removedIds.forEach(id => ids.delete(id));
+                patch.addedIds.forEach(id => ids.add(id));
+                collection.allIds = [...ids];
+            }
+        }
+        tree.suites.allRootIds = update.suites.allRootIds;
+    }
+    tree.suites.byHash = Object.fromEntries(Object.values(tree.suites.byId).map(suite => [suite.hash, suite]));
+    return tree;
+}
+
+export const thunkInitGuiReport = ({isNewUi, watchBuffer, eventSource}: InitGuiReportData = {}): AppThunk => {
+    return async (dispatch, getState) => {
         performance?.mark?.(performanceMarks.JS_EXEC);
+        const flushRuns = eventSource && subscribeToRuns(eventSource, dispatch, getState);
+        let showingCache = false;
         try {
-            const appState = await axios.get<GetInitResponse>('/init');
+            let appState = await axios.get<GetInitResponse>('/init?cached=1');
+
+            if (appState.data?.isCached) {
+                try {
+                    dispatch(initGuiReport({...appState.data, db: null, isNewUi}));
+                    showingCache = true;
+                    dispatch(createNotification('gui-tree-cache', 'info',
+                        'Showing cached tests. Run will queue tests until initialization finishes.',
+                        {dismissAfter: 0}));
+                } catch (error) {
+                    console.warn('Could not display the cached test tree', error);
+                }
+                if (watchBuffer?.pending) {
+                    watchBuffer.pending.length = 0;
+                }
+                appState = await axios.get<GetInitResponse>('/init');
+            }
 
             if (!appState.data) {
                 throw new Error('Could not load app data. The report might be broken. Please check your project settings or try deleting results folder and relaunching UI server.');
@@ -61,7 +149,14 @@ export const thunkInitGuiReport = ({isNewUi}: InitGuiReportData = {}): AppThunk 
 
             performance?.mark?.(performanceMarks.PLUGINS_LOADED);
 
-            dispatch(initGuiReport({...appState.data, db, isNewUi}));
+            if (watchBuffer?.pending?.length) {
+                appState.data.tree = applyInitialWatchUpdates(appState.data.tree, watchBuffer.pending);
+            }
+            dispatch(initGuiReport({...appState.data, db, isNewUi, ...(showingCache ? {preserveUiState: true} : {})}));
+            flushRuns?.();
+            if (showingCache) {
+                dispatch(dismissNotification('gui-tree-cache'));
+            }
 
             if (appState.data.customGuiError) {
                 const {customGuiError} = appState.data;
@@ -70,7 +165,35 @@ export const thunkInitGuiReport = ({isNewUi}: InitGuiReportData = {}): AppThunk 
                 delete appState.data.customGuiError;
             }
         } catch (e: unknown) {
-            dispatch(createNotificationError('initGuiReport', e as Error));
+            eventSource?.close();
+            if (showingCache) {
+                dispatch(cancelQueuedTestRun());
+                dispatch({type: actionNames.PROCESS_BEGIN});
+                dispatch({type: actionNames.SET_AVAILABLE_FEATURES, payload: {features: []}});
+                dispatch(dismissNotification('gui-tree-cache'));
+            } else {
+                dispatch({type: actionNames.UPDATE_LOADING_TITLE, payload: 'Failed to initialize Testplane UI'});
+                dispatch({type: actionNames.UPDATE_LOADING_IS_IN_PROGRESS, payload: false});
+                dispatch({type: actionNames.UPDATE_LOADING_VISIBILITY, payload: true});
+            }
+            const message = axios.isAxiosError<{error?: {message?: string}}>(e) && e.response?.data?.error?.message;
+            dispatch(createNotificationError('initGuiReport', message ? new Error(message) : e as Error));
+            return;
+        } finally {
+            if (watchBuffer) {
+                watchBuffer.pending = null;
+            }
+        }
+
+        if (showingCache) {
+            if (isNewUi) {
+                const {nameFilter, useMatchCaseFilter, useRegexFilter} = getState().app;
+                if (nameFilter) {
+                    void search(nameFilter, useMatchCaseFilter, useRegexFilter, false, dispatch);
+                }
+            }
+
+            await dispatch(thunkRunQueuedTests());
         }
     };
 };

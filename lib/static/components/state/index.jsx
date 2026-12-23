@@ -238,7 +238,8 @@ export default connect(
         const getLastImageByStateName = mkGetLastImageByStateName();
 
         return (state, {imageId, result}) => {
-            const {gui, tree} = state;
+            const {tree} = state;
+            const gui = state.gui && !state.app.isGuiInitializing;
             const isStaticImageAccepterEnabled = state.staticImageAccepter.enabled;
             const image = tree.images.byId[imageId] || {};
             const shouldImageBeOpened = image.stateName ? tree.images.stateById[imageId].shouldBeOpened : true;

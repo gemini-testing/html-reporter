@@ -26,16 +26,19 @@ export default (state: State, action: FiltersAction | InitGuiReportAction | Init
     switch (action.type) {
         case actionNames.INIT_GUI_REPORT:
         case actionNames.INIT_STATIC_REPORT: {
+            const viewQuery = getViewQuery(window.location.search);
+            const filteredBrowsers = isEmpty(viewQuery.filteredBrowsers)
+                ? state.browsers
+                : expandBrowserVersions(viewQuery.filteredBrowsers as BrowserItem[], state.browsers);
+
+            if ('preserveUiState' in action.payload && action.payload.preserveUiState) {
+                return applyStateUpdate(state, {app: {
+                    isRefreshTestsLoading: false,
+                    filteredBrowsers
+                }});
+            }
             const viewMode = localStorageWrapper.getItem('app.viewMode', ViewMode.ALL) as ViewMode;
             const visualChecksPageDiffMode = localStorageWrapper.getItem(VISUAL_CHECKS_PAGE_DIFF_MODE_KEY, DiffModes.TWO_UP_INTERACTIVE.id) as DiffModeId;
-
-            const viewQuery = getViewQuery(window.location.search);
-
-            if (isEmpty(viewQuery.filteredBrowsers)) {
-                viewQuery.filteredBrowsers = state.browsers;
-            } else {
-                viewQuery.filteredBrowsers = expandBrowserVersions(viewQuery.filteredBrowsers as BrowserItem[], state.browsers);
-            }
 
             const newState = applyStateUpdate(
                 state,
@@ -50,7 +53,7 @@ export default (state: State, action: FiltersAction | InitGuiReportAction | Init
                 }
             );
 
-            newState.app.filteredBrowsers = viewQuery.filteredBrowsers as BrowserItem[];
+            newState.app.filteredBrowsers = filteredBrowsers;
             newState.app.viewMode = viewQuery.viewMode as ViewMode || viewMode;
             newState.app.nameFilter = viewQuery.testNameFilter as string || '';
 
