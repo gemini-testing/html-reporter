@@ -22,6 +22,7 @@ import type {CustomGuiActionPayload, TestSpec} from '../types';
 import type {CustomGuiItem, ReporterConfig} from '../../../types';
 import type {ConfigAdapter} from '../../config/index';
 import {getTimeTravelModeEnumSafe} from '../../../server-utils';
+import {getSelectedSets} from './sets';
 
 type HtmlReporterApi = {
     gui: ApiFacade;
@@ -51,12 +52,6 @@ const MOCHA_TEST_METHODS = ['describe', 'context', 'it', 'specify', 'suite', 'te
 
 type MochaMethod = ((...args: unknown[]) => unknown) & {
     only?: (...args: unknown[]) => unknown;
-};
-
-const getEnvSets = (): string[] => {
-    const value = process.env.TESTPLANE_SETS || process.env.HERMIONE_SETS;
-
-    return value ? value.split(/, */) : [];
 };
 
 const getWatchRoot = (pattern: string): string => {
@@ -172,7 +167,7 @@ export class TestplaneToolAdapter implements ToolAdapter {
     }
 
     getTestsWatchPlan(paths: string[], cliTool: CommanderStatic): TestsWatchPlan {
-        const selectedSets = ([] as string[]).concat(cliTool.set || [], getEnvSets());
+        const selectedSets = getSelectedSets(cliTool.set);
         const configuredSets = selectedSets.length
             ? _.pick(this._tool.config.sets, selectedSets)
             : this._tool.config.sets;

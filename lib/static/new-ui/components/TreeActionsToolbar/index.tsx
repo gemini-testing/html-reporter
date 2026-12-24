@@ -82,6 +82,7 @@ export function TreeActionsToolbar({onHighlightCurrentTest, className}: TreeActi
     const selectedTests = useSelector(getCheckedTests);
     const visibleBrowserIds: string[] = useSelector(getVisibleBrowserIds);
     const isInitialized = useSelector(getIsInitialized);
+    const isGuiInitializing = useSelector(state => state.app.isGuiInitializing);
     const isRefreshTestsLoading = useSelector((state) => state.app.isRefreshTestsLoading);
     const runOptionsString = useRunOptionsString();
 
@@ -154,6 +155,7 @@ export function TreeActionsToolbar({onHighlightCurrentTest, className}: TreeActi
 
     const selectedOrVisible = isSelectedAtLeastOne ? 'selected' : 'visible';
     const areActionsDisabled = isRunning || !isInitialized;
+    const canRunTests = !areActionsDisabled && (isSelectedAtLeastOne ? selectedTests.length > 0 : visibleBrowserIds.length > 0);
 
     const handleRun = useCallback((): void => {
         analytics?.trackFeatureUsage({featureName: `${ANALYTICS_PREFIX} run tests`});
@@ -205,7 +207,7 @@ export function TreeActionsToolbar({onHighlightCurrentTest, className}: TreeActi
         dispatch(setTreeViewMode({treeViewMode: newTreeViewMode}));
     };
 
-    useHotkey('shift+r', handleRun, {enabled: Boolean(isRunTestsAvailable) && !isRunning && isInitialized});
+    useHotkey('shift+r', handleRun, {enabled: Boolean(isRunTestsAvailable) && canRunTests});
     useHotkey('shift+s', handleStop, {enabled: Boolean(isRunTestsAvailable) && isRunning && isInitialized});
     useHotkey('shift+a', handleAccept, {enabled: Boolean(isEditScreensAvailable) && !areActionsDisabled && isAtLeastOneAcceptable && !isUndoButtonVisible});
 
@@ -231,7 +233,7 @@ export function TreeActionsToolbar({onHighlightCurrentTest, className}: TreeActi
                     view="flat"
                     text="Refresh"
                     onClick={handleRefresh}
-                    disabled={isRunning || !isInitialized || isRefreshTestsLoading}
+                    disabled={areActionsDisabled || isGuiInitializing || isRefreshTestsLoading}
                 />
             )}
             {isRunTestsAvailable && (
@@ -253,7 +255,7 @@ export function TreeActionsToolbar({onHighlightCurrentTest, className}: TreeActi
                         text="Run"
                         view={'flat'}
                         onClick={handleRun}
-                        disabled={!isInitialized}
+                        disabled={!canRunTests}
                     />
                 )
             )}

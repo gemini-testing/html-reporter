@@ -27,13 +27,9 @@ export interface ServerArgs {
 
 export default (args: ServerArgs): void => {
     server.start(args)
-        .then(async ({url}: { url: string }) => {
-            if (args.cli.options.open) {
-                await openBrowser(url);
-            }
-        })
-        .catch((err: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-            logError(err);
+        .then(({url, ready}) => Promise.all([ready, args.cli.options.open && openBrowser(url)]))
+        .catch((err: unknown) => {
+            logError(err as Error);
             process.exit(1);
         });
 };

@@ -16,7 +16,11 @@ interface AcceptImagesData {
 }
 
 export const thunkAcceptImages = ({imageIds, shouldCommitUpdatesToTree = true}: AcceptImagesData): AppThunk<Promise<TestBranch[] | null>> => {
-    return async (dispatch) => {
+    return async (dispatch, getState) => {
+        if (getState().app.isGuiInitializing) {
+            return null;
+        }
+
         dispatch(processBegin());
 
         try {
@@ -49,7 +53,11 @@ interface RevertImagesData {
 }
 
 export const thunkRevertImages = ({imageIds, shouldCommitUpdatesToTree = true}: RevertImagesData): AppThunk => {
-    return async (dispatch) => {
+    return async (dispatch, getState) => {
+        if (getState().app.isGuiInitializing) {
+            return;
+        }
+
         dispatch(processBegin());
 
         try {

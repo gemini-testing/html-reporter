@@ -2,6 +2,7 @@ const reducer = require('lib/static/modules/reducers/filters').default;
 const actionNames = require('lib/static/modules/action-names').default;
 const defaultState = require('lib/static/modules/default-state').default;
 const {appendQuery, encodeBrowsers} = require('lib/static/modules/query-params');
+const {selectBrowsers} = require('lib/static/modules/actions/filters');
 const {ViewMode} = require('lib/constants/view-modes');
 const {mkStorage} = require('../../../../utils');
 const {Page, PathNames} = require('@/constants');
@@ -23,6 +24,52 @@ describe('lib/static/modules/reducers/view', () => {
 
     afterEach(() => {
         global.window = originalWindow;
+    });
+
+    describe('replacing the cached GUI tree', () => {
+        const chrome = {id: 'chrome', versions: ['1']};
+        const firefox = {id: 'firefox', versions: ['1']};
+        const updatedChrome = {id: 'chrome', versions: ['1', '2']};
+        const freshBrowsers = [updatedChrome, firefox];
+
+        for (const [query, expected] of [
+            ['', freshBrowsers],
+            ['?browser=chrome', [updatedChrome]],
+            ['?browser=chrome:1', [chrome]]
+        ]) {
+            it(`should reapply ${query || 'the unrestricted browser filter'} to the fresh browsers`, () => {
+                global.window.location = new URL(`${baseUrl}${query}`);
+                const cached = reducer({...defaultState, browsers: [chrome]}, {
+                    type: actionNames.INIT_GUI_REPORT,
+                    payload: {isCached: true}
+                });
+                const fresh = reducer({...cached, browsers: freshBrowsers}, {
+                    type: actionNames.INIT_GUI_REPORT,
+                    payload: {preserveUiState: true}
+                });
+
+                assert.deepEqual(fresh.app.filteredBrowsers, expected);
+            });
+        }
+
+        it('should keep a browser selection changed while the cached tree was visible', () => {
+            global.window.location = new URL(baseUrl);
+            global.window.history = {pushState: (_state, _title, url) => {
+                global.window.location = new URL(url);
+            }};
+            const cached = reducer({...defaultState, browsers: [chrome, firefox]}, {
+                type: actionNames.INIT_GUI_REPORT,
+                payload: {isCached: true}
+            });
+            const selected = reducer(cached, selectBrowsers({data: [firefox]}));
+
+            const fresh = reducer({...selected, browsers: freshBrowsers}, {
+                type: actionNames.INIT_GUI_REPORT,
+                payload: {preserveUiState: true}
+            });
+
+            assert.deepEqual(fresh.app.filteredBrowsers, [firefox]);
+        });
     });
 
     [

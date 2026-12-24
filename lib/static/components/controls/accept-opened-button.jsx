@@ -45,7 +45,7 @@ class AcceptOpenedButton extends Component {
 export default connect(
     (state) => {
         return {
-            processing: state.processing,
+            processing: state.processing || state.app.isGuiInitializing,
             acceptableOpenedImageIds: getAcceptableOpenedImageIds(state),
             isStaticImageAccepterEnabled: state.staticImageAccepter.enabled
         };
