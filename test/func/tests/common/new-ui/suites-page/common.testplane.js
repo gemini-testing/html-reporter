@@ -13,6 +13,18 @@ if (process.env.TOOL === 'testplane') {
                         return currentUrl.split('#')[1];
                     };
 
+                    it('should restore the suites list URL when navigating back from a selected test', async ({browser}) => {
+                        const testElement = await browser.$('[data-list-item="failed describe/successfully passed test/chrome"]');
+                        await testElement.waitForDisplayed();
+                        const suitesUrl = await browser.getUrl();
+
+                        await testElement.click();
+                        await expect(browser).not.toHaveUrl(suitesUrl);
+
+                        await browser.back();
+                        await expect(browser).toHaveUrl(suitesUrl);
+                    });
+
                     it('click to test', async ({browser}) => {
                         const testElement = await browser.$('[data-list-item="failed describe/successfully passed test/chrome"]');
                         await testElement.click();

@@ -63,7 +63,7 @@ export function App(): ReactNode {
                                     <MainLayout pages={pages}>
                                         <LoadingBar/>
                                         <Routes>
-                                            <Route element={<Navigate to={PathNames.suites}/>} path={'/'}/>
+                                            <Route element={<Navigate to={PathNames.suites} replace/>} path={'/'}/>
                                             {pages.map(page => (
                                                 <Route element={
                                                     <ErrorHandler.Boundary watchFor={[page.url]} fallback={<ErrorHandler.FallbackAppCrash />}>
